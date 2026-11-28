@@ -85,7 +85,10 @@ const AutoTeam = {
             deckOk: ids => rules.every(({ r, def }) => !def.deckCheck || !def.deckCheck(r, ids)),
             rng,
             // Extreme challenges name a card the deck must include: it goes in first.
-            must: (rules.find(x => x.r.id === 'mustInclude') || { r: {} }).r.cardId || null
+            must: (rules.find(x => x.r.id === 'mustInclude') || { r: {} }).r.cardId || null,
+            // "At most N cards of a kind" rules (2-move creatures, move effects):
+            // units that would go over are skipped while building.
+            caps: rules.map(({ r, def }) => def.cap && def.cap(r)).filter(Boolean)
         };
         // Rules that ask for a number of certain cards make those cards likelier picks.
         const twoMin = rules.find(x => x.r.id === 'twoMovesMin');
@@ -135,7 +138,10 @@ const AutoTeam = {
         // The loose pass is for hard daily rules and small collections: any
         // types, and an evolution line may have 1 copy of a stage, as long as
         // every evolution's earlier stage is in the deck.
+        // Last, for a collection of mostly single copies: 1 copy of everything,
+        // the way "1 copy of each card" builds (it breaks no rule).
         const passes = [{ strongOnly: true }, { strongOnly: false }, { mixed: true }, { mixed: true, loose: true, tries: 150 }];
+        if (shape.per > 1) passes.push({ mixed: true, loose: true, single: true, tries: 150 });
         for (const pass of passes) {
             for (let attempt = 0; attempt < (pass.tries || 60); attempt++) {
                 const mainType = pass.mixed || !types.length ? null
@@ -152,7 +158,8 @@ const AutoTeam = {
                     if (forceUnit && !pool.includes(forceUnit)) pool.push(forceUnit);
                 }
                 if (!pool.length) continue;
-                const deck = this._tryBuild(pool, mainType, Object.assign({}, shape, { loose: !!pass.loose, forceUnit }));
+                const deck = this._tryBuild(pool, mainType, Object.assign({}, shape, { loose: !!pass.loose, forceUnit },
+                    pass.single ? { per: 1, single: true } : {}));
                 if (deck) return deck;
             }
         }
@@ -177,10 +184,17 @@ const AutoTeam = {
         };
     },
 
-    _tryBuild(pool, mainType, { allowed, per, single, itemCap, deckOk, rng, loose = false, prefer = () => false, must = null, forceUnit = null }) {
+    _tryBuild(pool, mainType, { allowed, per, single, itemCap, deckOk, rng, loose = false, prefer = () => false, must = null, forceUnit = null, caps = [] }) {
         const cards = [];
         const room = () => DECK_SIZE - cards.length;
-        let itemSlots = Math.min(itemCap, 5 + rng.int(2));
+        // Would adding these ids keep every "at most N" rule?
+        const capsOk = ids => caps.every(c =>
+            cards.concat(ids).filter(id => c.test(getCardData(id))).length <= c.max);
+        // No more item slots than item and accessory copies the player can use
+        // (a collection with few items fills the deck with creatures instead).
+        const itemSupply = cardDatabase.reduce((sum, d) => sum +
+            ((isItem(d) || isAccessory(d)) && allowed(d) ? Math.min(per, this.copies(d.id)) : 0), 0);
+        let itemSlots = Math.min(itemCap, 5 + rng.int(2), itemSupply);
         // A must-include accessory needs a slot even under "no item cards".
         const mustCard = must ? getCardData(must) : null;
         if (mustCard && !isCreature(mustCard)) itemSlots = Math.max(itemSlots, 1);
@@ -199,12 +213,20 @@ const AutoTeam = {
             let roll = rng.float() * total;
             let index = 0;
             while (index < left.length - 1 && (roll -= weight(left[index])) > 0) index++;
+            // The loose passes (hard rules, small collections) take every card a
+            // rule asks for (a rarity, 2 moves) first, so the count is reached.
+            if (loose) {
+                const wanted = left.map((u, i) => (u.ids.some(prefer) ? i : -1)).filter(i => i >= 0);
+                if (wanted.length) index = wanted[rng.int(wanted.length)];
+            }
             if (forced >= 0) { index = forced; forced = -1; }
             const unit = left.splice(index, 1)[0];
             if (unit.ids.some(id => cards.includes(id))) continue;   // two branches share their first stages
             if (unit.ids.length === 1) {
                 const most = Math.min(per, this.copies(unit.ids[0]), creatureSlots);
-                const copies = Math.min(most, 1 + rng.int(2));
+                let copies = Math.min(most, 1 + rng.int(2));
+                while (copies > 0 && !capsOk(Array(copies).fill(unit.ids[0]))) copies--;
+                if (copies <= 0) continue;
                 for (let i = 0; i < copies; i++) cards.push(unit.ids[0]);
                 creatureSlots -= copies;
                 if (copies < most) singles.push(unit.ids[0]);
@@ -222,13 +244,17 @@ const AutoTeam = {
                     while (counts[i] > 1 && size > creatureSlots) { counts[i]--; size--; }
                 }
                 if (size > creatureSlots) continue;
-                unit.ids.forEach((id, i) => { for (let k = 0; k < counts[i]; k++) cards.push(id); });
+                const add = [];
+                unit.ids.forEach((id, i) => { for (let k = 0; k < counts[i]; k++) add.push(id); });
+                if (!capsOk(add)) continue;
+                cards.push(...add);
                 creatureSlots -= size;
             }
         }
         // Top up single creatures before giving up on the slots.
         while (creatureSlots > 0 && singles.length) {
             const id = singles.pop();
+            if (!capsOk([id])) continue;
             cards.push(id);
             creatureSlots--;
         }

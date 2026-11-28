@@ -69,6 +69,11 @@ function dailyTwoMoves(card) {
     return !!card && isCreature(card) && movesOf(card).length === 2;
 }
 
+/** A creature card with at least one move that has an effect. */
+function dailyMoveEffect(card) {
+    return !!card && isCreature(card) && movesOf(card).some(m => m.effect);
+}
+
 /** Part of an evolution line (evolves, or evolves from something). */
 function dailyEvolves(card) {
     return (card.prevStageIds || []).length > 0 || (card.nextStageIds || []).length > 0;
@@ -178,12 +183,25 @@ const DAILY_RESTRICTIONS = {
             const n = ids.filter(id => dailyTwoMoves(getCardData(id))).length;
             return n > r.count ? `The deck has ${n}.` : null;
         },
+        cap: r => ({ test: dailyTwoMoves, max: r.count }),
         make: () => ({ count: 5 })
     },
+    // At most 2, 4 or 6 creature cards with a move that has an effect.
+    // Challenges saved before the limit existed (no count) still ban them all.
     noMoveEffects: {
         group: 'effects',
-        label: () => 'No creatures with a move that has an effect (only plain damage moves)',
-        allows: (r, c) => !isCreature(c) || !movesOf(c).some(m => m.effect)
+        label: r => r.count === undefined
+            ? 'No creatures with a move that has an effect (only plain damage moves)'
+            : `At most ${r.count} creature cards with a move that has an effect`,
+        allows: (r, c) => r.count !== undefined || !dailyMoveEffect(c),
+        deckCheck: (r, ids) => {
+            if (r.count === undefined) return null;
+            const n = ids.filter(id => dailyMoveEffect(getCardData(id))).length;
+            return n > r.count ? `The deck has ${n}.` : null;
+        },
+        // How many cards of a kind a deck may hold, for the auto team (autoteam.js).
+        cap: r => (r.count === undefined ? null : { test: dailyMoveEffect, max: r.count }),
+        make: (ctx, rng) => ({ count: rng.pick([2, 4, 6]) })
     },
     minRarity: {
         group: 'rarity',
@@ -305,10 +323,6 @@ const Daily = {
             const deck = this._makeDeck(m.id, rng, usedLeaders);
             if (deck && deck.leader) usedLeaders.add(deck.leader);
             const restrictions = this._makeRestrictions(m, ctx, rng);
-            if (m.mustInclude) {
-                const must = this._mustInclude(restrictions, rng);
-                if (must) restrictions.push(must);
-            }
             modes[m.id] = {
                 restrictions,
                 deck,
@@ -357,10 +371,26 @@ const Daily = {
             const def = DAILY_RESTRICTIONS[id];
             return def && (!def.available || def.available(ctx));
         };
+        // The rules (plus Extreme's must-include card) only count when an auto
+        // team can really be built for them from the player's cards; otherwise
+        // the rules are drawn again. A few tries per number of rules, as an
+        // auto team takes a while to fail.
+        const finish = picked => {
+            const all = picked.slice();
+            if (mode.mustInclude) {
+                const must = this._mustInclude(all, rng);
+                if (must) all.push(must);
+            }
+            if (typeof AutoTeam === 'undefined' || !Profile.s) return all;
+            // Twice, as a build is random: a team found only by luck doesn't count.
+            return AutoTeam.build({ restrictions: all, rng }) && AutoTeam.build({ restrictions: all, rng }) ? all : null;
+        };
         // Try for the full number of rules the player's cards can still meet;
         // a small collection gets fewer rather than an impossible challenge.
+        let fallback = null;   // the first feasible rules, if no auto team fits any
         for (let count = mode.rules; count >= 0; count--) {
-            for (let attempt = 0; attempt < 60; attempt++) {
+            let checked = 0;
+            for (let attempt = 0; attempt < 60 && checked < 12; attempt++) {
                 const picked = [];
                 const groups = new Set();
                 const add = id => {
@@ -377,10 +407,24 @@ const Daily = {
                 const core = Math.min(pool.core, count);
                 for (const id of own) { if (picked.length >= core) break; add(id); }
                 for (const id of any) { if (picked.length >= count) break; add(id); }
-                if (picked.length === count && this._feasible(picked)) return picked;
+                if (picked.length === count && this._feasible(picked)) {
+                    checked++;
+                    if (!fallback) fallback = picked;
+                    const all = finish(picked);
+                    if (all) return all;
+                }
             }
         }
-        return [];
+        // A collection too small for any auto team: rules the player's own
+        // cards can still meet, as before.
+        const none = finish([]);
+        if (none) return none;
+        const keep = (fallback || []).slice();
+        if (mode.mustInclude) {
+            const must = this._mustInclude(keep, rng);
+            if (must) keep.push(must);
+        }
+        return keep;
     },
 
     /** Can the player's own cards make a legal 20-card deck under these rules? */
@@ -394,7 +438,8 @@ const Daily = {
         const need = restrictions.find(r => r.id === 'minRarity');
         const twoMin = restrictions.find(r => r.id === 'twoMovesMin');
         const twoMax = restrictions.find(r => r.id === 'twoMovesMax');
-        let total = 0, items = 0, stage1 = false, rareCreatures = 0, rareItems = 0, twoMoves = 0;
+        const effMax = restrictions.find(r => r.id === 'noMoveEffects' && r.count !== undefined);
+        let total = 0, items = 0, stage1 = false, rareCreatures = 0, rareItems = 0, twoMoves = 0, effects = 0;
         for (const card of cardDatabase) {
             const owned = this._copies(card.id);
             if (owned <= 0 || !Profile.isSetUnlocked(card.set) || !allowed(card)) continue;
@@ -403,6 +448,7 @@ const Daily = {
             else total += n;
             if (card.stage === 'Stage 1') stage1 = true;
             if (dailyTwoMoves(card)) twoMoves += n;
+            if (dailyMoveEffect(card)) effects += n;
             if (need && card.rarity === need.rarity) {
                 if (isItem(card)) rareItems += n;
                 else rareCreatures += n;
@@ -412,6 +458,7 @@ const Daily = {
         if (twoMin && twoMoves < twoMin.count) return false;
         // With a cap on 2-move creatures, the copies over the cap can't be used.
         if (twoMax) total -= Math.max(0, twoMoves - twoMax.count);
+        if (effMax) total -= Math.max(0, effects - effMax.count);
         return stage1 && total + Math.min(items, itemCap) >= DECK_SIZE;
     },
 
