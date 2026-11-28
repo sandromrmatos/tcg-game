@@ -181,9 +181,23 @@ function fullArtImage(cardId) {
 // The shiny version of a card: bought in the Store's Shiny shop for regular
 // copies (SHINY_COST_COPIES of them, keeping SHINY_KEEP) and credits. Like
 // full art it is cosmetic and plays exactly like the normal card. The art is
-// in shiny/<card id>: the 64 Elemental Awakening creatures (no items, no promos).
+// in shiny/<card id>: the creatures of Elemental Awakening, Galactic
+// Adventures and Temporal Rift (no items, no accessories, no promos).
 const SHINY_DIR = 'shiny/';
-const SHINY_SETS = ['EA'];
+const SHINY_SETS = ['EA', 'GA', 'TR'];
+
+// A shiny image that isn't uploaded yet shows the normal card instead of a
+// broken picture, wherever it is used (shop, Dex, deck builder, battle).
+if (typeof window !== 'undefined') {
+    window.addEventListener('error', e => {
+        const img = e.target;
+        if (!img || img.tagName !== 'IMG' || img.dataset.shinyFallback) return;
+        const src = decodeURIComponent(img.getAttribute('src') || '');
+        if (!src.startsWith(SHINY_DIR)) return;
+        img.dataset.shinyFallback = '1';
+        img.src = cardImage(src.slice(SHINY_DIR.length));
+    }, true);
+}
 const SHINY_COST_COPIES = 10;    // regular copies traded in for one shiny
 const SHINY_KEEP = 2;            // regular copies that must be left afterwards
 const SHINY_COST_CREDITS = 5;
