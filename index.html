@@ -41,6 +41,7 @@
         <button id="hub-collapse-btn" class="hub-collapse-btn" type="button" aria-expanded="true" aria-label="Hide the top bar" title="Hide the top bar">▲</button>
     </header>
     <div id="hub-sunday" class="hub-sunday">🎉 It's Promo Sunday! Promo cards can be drawn today! 🎉</div>
+    <div id="hub-christmas" class="hub-sunday hub-christmas">🎄 Christmas event: every mini-game and daily challenge pays 1 extra credit until 25 December! 🎁</div>
     <div id="hub-notices" class="hub-notices"></div>
     <nav id="hub-nav" class="hub-nav"></nav>
 
@@ -56,7 +57,9 @@
             <!-- Who the AI plays: a random deck, or one you pick -->
             <div class="opponent-pick">
                 <label for="opponent-select">Opponent</label>
+                <!-- First a random deck or a set; with a set, then one of its decks -->
                 <select id="opponent-select" class="select-input"></select>
+                <select id="opponent-deck-select" class="select-input" aria-label="AI deck" hidden></select>
             </div>
             <div id="deck-list" class="deck-list"></div>
             <footer class="deck-footer">
@@ -324,10 +327,12 @@
         <div class="builder-filters">
             <input id="builder-search" class="text-input" type="search"
                    placeholder="Search name, move or ability…">
-            <select id="builder-type-filter" class="select-input"></select>
-            <select id="builder-stage-filter" class="select-input"></select>
-            <select id="builder-rarity-filter" class="select-input" aria-label="Rarity"></select>
-            <select id="builder-trait-filter" class="select-input" aria-label="Card features"></select>
+            <!-- Multi-select filters: pick any number of options in each (none = all) -->
+            <div id="builder-type-filter" class="multi-filter"></div>
+            <div id="builder-stage-filter" class="multi-filter"></div>
+            <div id="builder-rarity-filter" class="multi-filter"></div>
+            <div id="builder-trait-filter" class="multi-filter"></div>
+            <button id="builder-filters-clear" class="btn btn-ghost btn-sm" type="button" hidden>✕ Clear filters</button>
             <span class="builder-pool-meta"><b id="builder-pool-count">0</b> shown</span>
         </div>
 
@@ -605,7 +610,7 @@
                     <li>At most <strong>2 copies</strong> of any card, and never more copies than you own (normal, full-art and shiny copies together: a shiny or full-art copy still counts towards the 2). If you own more than one version, the deck builder asks which one to add. You can only ever own 1 copy of a Mythical card.</li>
                     <li>Only cards from sets you have unlocked. Types and sets can be mixed freely; a creature whose moves need an energy type your deck doesn't use gets a warning.</li>
                     <li>No time to build one? <strong>🎲 Auto team</strong> picks a random 20-card team from your own cards (full art first, never more copies than you own), the way the AI's raid decks are built. In a daily challenge it follows the day's rules.</li>
-                    <li>The deck builder filters by set, type, stage, rarity and features (creatures that evolve, with abilities, with move effects, with 2 moves, and their opposites), and searches names, moves and abilities.</li>
+                    <li>The deck builder filters by set, type, stage, rarity and features, and you can pick several in each (e.g. Mystic and Wind, Rare and Epic) (creatures that evolve, with abilities, with move effects, with 2 moves, and their opposites), and searches names, moves and abilities.</li>
                 </ul>
             </details>
             <details>
@@ -620,7 +625,7 @@
             <details>
                 <summary>🤖 Games against the AI</summary>
                 <ul>
-                    <li>Choose the AI's deck on the Play page, or leave it random. AI decks from a set join once you've unlocked that set.</li>
+                    <li>Choose the AI's deck on the Play page: <strong>🎲 Random AI deck</strong>, or pick a set and then one of its decks (each shows how many times you've played it and your win rate), or any deck of that set. A random pick shows which deck you got before the game starts. AI decks from a set join once you've unlocked that set, and between them every card in the game appears in some AI deck, promos included (not the Mythicals).</li>
                     <li>Each win earns <strong>1 credit</strong>, up to <strong>3 a day</strong>, shared with online games, raids and daily challenges. If your credits are full or you've had today's 3, the game warns you before you start.</li>
                     <li>Leaving a game before it ends counts as a loss. If the page closes or reloads mid-game, the next time you open it you can <strong>resume</strong> the game where you were (or leave it, which counts as a loss). Online games can't be resumed.</li>
                     <li>Tap <strong>🎲 Auto team</strong> to play the AI with a random team from your own cards; you see it first and can ask for another. Wins with an auto team count for their own missions (5, 10 and 50 wins), in raids and daily challenges too.</li>
@@ -636,7 +641,7 @@
                 <summary>📅 Daily Challenges</summary>
                 <ul>
                     <li>Every day at midnight four new challenges appear: <strong>Easy</strong>, <strong>Medium</strong>, <strong>Hard</strong> and <strong>Extreme</strong>. Each has its own AI deck, built from strong cards of the sets you have unlocked (the strongest for Extreme), and the same deck all day.</li>
-                    <li>Each challenge has rules for your deck, picked at random for the day: for example no cards of a type, no items, only cards from one set, only creatures that evolve, no creatures with 90, 100 or 110 HP or more (the limit changes from day to day), at most 2, 4 or 6 creatures with a move that has an effect, at least a number of cards of one rarity, a number of creatures with 2 moves, only 1 copy of each card. Easy has 1 rule, Medium 2, and Hard and Extreme 3 tougher ones. Extreme also names one card you own that your deck must include (✅ on the page). The rules always leave a deck you can build from your own cards: every challenge is checked so that 🎲 Auto team can make one.</li>
+                    <li>Each challenge has rules for your deck, picked at random for the day: for example no items, only cards from one set, or a limit of at most 2, 4 or 6 cards of a kind: creatures of a type, creatures with an ability, creatures with 90/100/110 HP or more, creatures with a move that has an effect, creatures that do (or don't) evolve, Rare or better cards; at least a number of cards of one rarity, a number of creatures with 2 moves, only 1 copy of each card. Easy has 1 rule, Medium 2, and Hard and Extreme 3 tougher ones. Extreme also names one card you own that your deck must include (✅ on the page). The rules always leave a deck you can build from your own cards: every challenge is checked so that 🎲 Auto team can make one.</li>
                     <li>Easy needs 1 win, Medium 2 wins, Hard 3 and Extreme 5. The wins don't have to be in a row: losing, drawing or leaving doesn't take a win away.</li>
                     <li>Rewards: Easy 🪙 1 credit. Medium 🪙 1 credit and a card (Uncommon or better) from a random unlocked set. Hard 🪙 2 credits, a 50% chance of 💜 1 gem and a card (Uncommon or better) from the set you choose. Extreme the same as Hard (🪙 2 credits and a 50% chance of 💜 1 gem), but the card is Rare or Epic, from the set you choose.</li>
                     <li><strong>🎲 Auto team</strong> on each challenge builds a team from your cards that follows its rules, the must-include card too.</li>
@@ -690,9 +695,9 @@
                     <li><strong>🧠 Memory Game</strong>: find all 8 pairs on the 4×4 board. 50% chance of +2 credits, 40% +3, 10% +5, plus a 50% chance of a gem.</li>
                     <li><strong>🗄️ Creature Sorting</strong> (Temporal Rift): move the creatures between shelves until each shelf holds 3 of the same. Under 0:40: 5 credits and a gem · 1:00: 3 credits and maybe a gem · 1:15: 2 credits · slower: 1.</li>
                     <li><strong>🧩 Puzzle</strong> (Temporal Rift): rebuild a 7×7 full-art picture. 3:00: 5 credits and a gem · 5:00: 3 credits and maybe a gem · 8:00: 2 credits · slower: 1.</li>
-                    <li><strong>🧱 Tetris</strong> (Temporal Rift): each cleared line is a point. 20+: 5 credits and a gem · 10+: 3 credits and maybe a gem · 5+: 2 credits · less: 1.</li>
+                    <li><strong>🧱 Tetris</strong> (Temporal Rift): each cleared line is a point. 25+: 5 credits and a gem · 13+: 3 credits and maybe a gem · 6+: 2 credits · less: 1.</li>
                     <li><strong>🍬 Candy Crush</strong> (Crystal Canopy): level 3, 3 minutes to match candies around blocked cells and cracked rocks. 4,000+ points: 5 credits and a 50% chance of a gem · 3,000+: 3 credits · 2,500+: 2 · less: 1.</li>
-                    <li><strong>🐍 Snake</strong> (Crystal Canopy): the small board, edges wrap around. Length 18+: 5 credits and a 50% chance of a gem · 15-17: 3 credits · 10-14: 2 · less: 1.</li>
+                    <li><strong>🐍 Snake</strong> (Crystal Canopy): the small board, edges wrap around. Length 22+: 5 credits and a 50% chance of a gem · 18-21: 3 credits · 12-17: 2 · less: 1.</li>
                     <li>Tetris, Candy Crush and Snake save your score as you play: leaving the page ends the game on the score you had.</li>
                 </ul>
             </details>
@@ -720,6 +725,14 @@
                     <li>Progress saves automatically in this browser.</li>
                     <li>Use <strong>Save data → Download backup</strong> to keep a file, and <strong>Import backup</strong> to load it, for example to move your progress between your computer and your phone. On an iPhone or iPad, Download backup opens the share menu: choose "Save to Files".</li>
                     <li>Clearing your browser data deletes the browser copy, so keep a recent backup. On iPhone, Safari can clear a site's data after a week without a visit; adding the game to the home screen avoids that.</li>
+                </ul>
+            </details>
+            <details class="highlight">
+                <summary>🎄 Christmas event (20–25 December)</summary>
+                <ul>
+                    <li>Every year from 20 to 25 December, every mini-game you finish pays <strong>🪙 1 extra credit</strong>, whatever the result.</li>
+                    <li>Every daily challenge completed in those days pays <strong>🪙 1 extra credit</strong> too, when you claim it.</li>
+                    <li>So the extra credit always fits, you can start a mini-game with up to 6 credits during the event (instead of 7).</li>
                 </ul>
             </details>
             <details class="highlight" open>

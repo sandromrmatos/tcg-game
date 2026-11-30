@@ -434,7 +434,10 @@ const Screens = {
      * Starts a real game with one of the player's decks; the AI takes a random
      * preset. The match is recorded so leaving it counts as a loss.
      */
-    /** The AI deck chosen on the Play page ('' = random). Kept on this device. */
+    /**
+     * The AI deck chosen on the Play page: '' (any deck), 'set:<id>' (any deck
+     * of that set) or a deck name. Kept on this device.
+     */
     opponentChoice() {
         try { return localStorage.getItem('tcg.opponentChoice') || ''; } catch (e) { return ''; }
     },
@@ -444,6 +447,50 @@ const Screens = {
             if (name) localStorage.setItem('tcg.opponentChoice', name);
             else localStorage.removeItem('tcg.opponentChoice');
         } catch (e) { /* storage unavailable: the choice lasts for this page only */ }
+    },
+
+    /**
+     * The AI deck for a game from the Play page, from the Opponent menu.
+     * `random` is true when the game picked it (any deck, or any of a set).
+     */
+    pickAiDeck() {
+        const presets = DeckLibrary.aiPresets();
+        const choice = this.opponentChoice();
+        const picked = presets.find(d => d.name === choice);
+        if (picked) return { deck: picked, random: false };
+        const setId = choice.startsWith('set:') ? choice.slice(4) : null;
+        const pool = setId ? presets.filter(d => d.set === setId) : [];
+        return { deck: Rng.pick(pool.length ? pool : presets), random: true };
+    },
+
+    /**
+     * A short loading screen naming the AI deck a random pick landed on, with
+     * its type and your record against it. Skipped in automated games.
+     */
+    async showOpponentReveal(deck) {
+        if (!deck || typeof document === 'undefined' || (typeof Automation !== 'undefined' && Automation.active) || Log.speed <= 0) return;
+        const o = typeof Profile !== 'undefined' && Profile.s ? (Profile.s.stats.byOpponent || {})[deck.name] : null;
+        const set = setById(deck.set);
+        const el = document.createElement('div');
+        el.className = 'opponent-reveal';
+        el.setAttribute('role', 'status');
+        el.setAttribute('aria-live', 'polite');
+        el.innerHTML = '<div class="opponent-reveal-panel"><div class="spinner"></div>' +
+            '<p class="opponent-reveal-title">🎲 Finding your opponent…</p></div>';
+        document.body.appendChild(el);
+        const wait = ms => new Promise(r => setTimeout(r, ms));
+        await wait(900);
+        const panel = el.firstChild;
+        panel.innerHTML = '';
+        const line = (cls, text) => { const p = document.createElement('p'); p.className = cls; p.textContent = text; panel.appendChild(p); };
+        line('opponent-reveal-kicker', 'Your opponent');
+        line('opponent-reveal-name', deck.name);
+        line('opponent-reveal-meta', `${deckPrimaryType(deck.cards)} deck${set ? ` · ${set.name}` : ''}`);
+        line('opponent-reveal-meta', o && o.played ? `You've played it ${o.played} time${o.played === 1 ? '' : 's'} · ${Math.round(100 * o.won / o.played)}% won` : 'First time against this deck');
+        el.classList.add('opponent-reveal-done');
+        // Tap to skip; otherwise it goes on its own.
+        await Promise.race([wait(2200), new Promise(r => el.addEventListener('click', r, { once: true }))]);
+        el.remove();
     },
 
     async selectDeck(index) {
@@ -463,12 +510,12 @@ const Screens = {
 
         // Later sets' decks join the AI's pool once their set is unlocked. The
         // Play page's Opponent menu picks one, or leaves it to chance.
-        const presets = DeckLibrary.aiPresets();
-        const picked = presets.find(d => d.name === this.opponentChoice());
-        const aiDeck = picked || Rng.pick(presets) || deck;
+        const pick = this.pickAiDeck();
+        const aiDeck = pick.deck || deck;
         gameState.opponent.selectedDeck = DeckLibrary.indexOf(aiDeck);
 
         this.closeModal('deck-preview-modal');
+        if (pick.random) await this.showOpponentReveal(aiDeck);
         if (hasProfile) Profile.startMatch(deck.name, aiDeck.name);
         this.beginGame();
     },
@@ -507,10 +554,10 @@ const Screens = {
         const deck = await this.chooseAutoTeam({ title: '🎲 Auto team vs the AI' });
         if (!deck) return;
         if (!(await this._confirmNoWinCredit())) return;
-        const presets = DeckLibrary.aiPresets();
-        const picked = presets.find(d => d.name === this.opponentChoice());
-        const aiDeck = picked || Rng.pick(presets);
+        const pick = this.pickAiDeck();
+        const aiDeck = pick.deck;
         if (!aiDeck) return;
+        if (pick.random) await this.showOpponentReveal(aiDeck);
         gameState.player.selectedDeck = DeckLibrary.indexOf(deck);
         gameState.opponent.selectedDeck = DeckLibrary.indexOf(aiDeck);
         Profile.startMatch(deck.name, aiDeck.name, { auto: true });

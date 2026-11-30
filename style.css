@@ -1628,3 +1628,28 @@ img.zoomable { pointer-events: auto; }
     z-index: 3;
     cursor: zoom-in;
 }
+
+/* Deck builder: multi-select filters (a button per filter, a list of toggles). */
+.multi-filter { position: relative; flex: 0 0 auto; }
+.multi-filter-btn {
+    padding: 9px 12px; border-radius: var(--radius-sm); border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.04); color: var(--text); font-size: 13.5px; cursor: pointer;
+    max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.multi-filter-btn:hover, .multi-filter-open { border-color: var(--line-strong); }
+.multi-filter-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.multi-filter-on { border-color: var(--violet); background: color-mix(in srgb, var(--violet) 22%, transparent); }
+.multi-filter-panel {
+    position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; min-width: 190px; max-width: 80vw;
+    display: flex; flex-direction: column; gap: 4px; padding: 8px;
+    border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+    background: #15112a; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+.multi-filter-opt {
+    text-align: left; padding: 7px 10px; border-radius: 6px; border: 1px solid transparent;
+    background: transparent; color: var(--text-dim); font-size: 13px; cursor: pointer;
+}
+.multi-filter-opt:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); }
+.multi-filter-opt-on { color: #fff; border-color: var(--violet); background: color-mix(in srgb, var(--violet) 28%, transparent); }
+.multi-filter-note { font-size: 11px; color: var(--text-faint); padding: 2px 4px 0; }
+#builder-filters-clear[hidden] { display: none; }

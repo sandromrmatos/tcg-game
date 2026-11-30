@@ -890,7 +890,7 @@ AbilityRegistry.register('oxidizeSurge', passiveAbility(
     "While this creature is in play, Rust deals 30 damage to your opponent's creatures instead of 20."));
 // Twistulip (damage.js).
 AbilityRegistry.register('gearBoost', passiveAbility(
-    'While this creature has an accessory attached, its attacks deal 20 more damage.'));
+    'If this creature has an accessory attached, its attacks deal 20 more damage. If it doesn\'t, they deal 20 less damage.'));
 // Heliboo (damage.js).
 AbilityRegistry.register('linkedArsenal', passiveAbility(
     'While this creature is in play, your creatures with an accessory attached deal 10 more damage with their attacks.'));

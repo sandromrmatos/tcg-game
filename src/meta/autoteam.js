@@ -295,6 +295,7 @@ const AutoTeam = {
             const most = Math.min(per, this.copies(id));
             for (let i = have; i < most && itemSlots > 0 && room() > 0; i++) {
                 if (isItem(d) && items >= itemCap) break;
+                if (!capsOk([id])) break;   // "at most N Rare or better cards" counts items too
                 cards.push(id);
                 itemSlots--;
                 if (isItem(d)) items++;

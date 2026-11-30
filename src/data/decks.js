@@ -404,7 +404,7 @@ function presetCompositionProblems(cardIds) {
         const line = lineOf(data);
         const key = line.map(c => c.id).sort().join('|');
         if (reported.has(key)) continue;
-        // Promo stages can't be in an AI deck, so they don't count towards a line.
+        // Promo stages don't count towards a line (the promo decks hold their whole lines anyway).
         let stages = line.filter(c => !c.promo);
         // A line that branches (Vulpetta evolves into four creatures) only
         // needs the branches the deck uses, plus everything they evolve from.

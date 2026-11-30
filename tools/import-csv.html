@@ -193,7 +193,9 @@ function convert() {
         for (const n of [1, 2]) {
             const moveName = isItemCard ? null : str(get(row, `Move${n} Name`));
             const cost = isItemCard ? null : str(get(row, `Move${n} Cost`));
-            const damage = isItemCard ? null : num(get(row, `Move${n} Damage`));
+            // "50x" (so much per heads, per energy...) has no guaranteed damage: 0 printed.
+        const rawDamage = String(get(row, `Move${n} Damage`) || '').trim();
+        const damage = isItemCard ? null : (/[x×]$/i.test(rawDamage) ? 0 : num(rawDamage));
             const description = str(get(row, `Move${n} Description`));
 
             fields.push(`move${n}Cost: ${jsString(cost)}`);

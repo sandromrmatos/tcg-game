@@ -200,6 +200,8 @@ const Hub = {
         }
         const sunday = document.getElementById('hub-sunday');
         if (sunday) sunday.classList.toggle('show', isSundayToday());
+        const xmas = document.getElementById('hub-christmas');
+        if (xmas) xmas.classList.toggle('show', isChristmasEvent());
 
         const setBadge = (page, n) => {
             const badge = document.querySelector(`[data-badge="${page}"]`);
@@ -506,27 +508,46 @@ const Hub = {
         Screens.renderDeckList();
     },
 
-    /** "Opponent: 🎲 Random AI deck" or one of the AI decks from unlocked sets. */
+    /**
+     * The Opponent menu, in two steps: "🎲 Random AI deck" or a set; with a
+     * set, a second menu lists its AI decks with how often you've played each
+     * and your win rate (or a random deck of that set). Only unlocked sets.
+     * The choice is '' (random), 'set:<id>' (random from a set) or a deck name.
+     */
     renderOpponentPicker() {
         const select = document.getElementById('opponent-select');
+        const deckSelect = document.getElementById('opponent-deck-select');
         if (!select) return;
         const presets = DeckLibrary.aiPresets();
+        const sets = regularSets().filter(s => presets.some(d => d.set === s.id));
         const chosen = Screens.opponentChoice();
+        const chosenDeck = presets.find(d => d.name === chosen);
+        const setId = chosenDeck ? chosenDeck.set : chosen.startsWith('set:') ? chosen.slice(4) : '';
+        const currentSet = sets.some(s => s.id === setId) ? setId : '';
+
         select.innerHTML = '';
         select.appendChild(h('option', { value: '', text: '🎲 Random AI deck' }));
-        for (const set of cardSets) {
-            const decks = presets.filter(d => d.set === set.id);
-            if (!decks.length) continue;
-            const group = h('optgroup', { label: set.name });
-            for (const deck of decks) {
-                const o = (Profile.s.stats.byOpponent || {})[deck.name];
-                const record = o && o.played ? ` (${o.won}W ${o.lost}L)` : '';
-                group.appendChild(h('option', { value: deck.name, text: `${deck.name} · ${deckPrimaryType(deck.cards)}${record}` }));
-            }
-            select.appendChild(group);
+        for (const set of sets) select.appendChild(h('option', { value: set.id, text: `📦 ${set.name}` }));
+        select.value = currentSet;
+        select.onchange = () => {
+            Screens.setOpponentChoice(select.value ? `set:${select.value}` : '');
+            this.renderOpponentPicker();
+        };
+
+        if (!deckSelect) return;
+        deckSelect.hidden = !currentSet;
+        deckSelect.innerHTML = '';
+        if (!currentSet) return;
+        const record = deck => {
+            const o = (Profile.s.stats.byOpponent || {})[deck.name];
+            return o && o.played ? `played ${o.played} · ${pct(o.won, o.played)}% won` : 'not played yet';
+        };
+        deckSelect.appendChild(h('option', { value: `set:${currentSet}`, text: `🎲 Any ${(setById(currentSet) || {}).name} deck` }));
+        for (const deck of presets.filter(d => d.set === currentSet)) {
+            deckSelect.appendChild(h('option', { value: deck.name, text: `${deck.name} (${deckPrimaryType(deck.cards)}) · ${record(deck)}` }));
         }
-        select.value = presets.some(d => d.name === chosen) ? chosen : '';
-        select.onchange = () => Screens.setOpponentChoice(select.value);
+        deckSelect.value = chosenDeck && chosenDeck.set === currentSet ? chosenDeck.name : `set:${currentSet}`;
+        deckSelect.onchange = () => Screens.setOpponentChoice(deckSelect.value);
     },
 
     // -----------------------------------------------------------------------
@@ -1502,7 +1523,7 @@ const Hub = {
                 : '✅ Played today: no prize this time. Come back tomorrow!' };
         }
         if (st.tooMany) {
-            return { kind: 'blocked', text: `⚠️ Not played yet today. You need ${MINIGAME_MAX_CREDITS} or fewer credits to play (you have ${st.credits}/${MAX_CREDITS}).` };
+            return { kind: 'blocked', text: `⚠️ Not played yet today. You need ${minigameMaxCredits()} or fewer credits to play (you have ${st.credits}/${MAX_CREDITS}).` };
         }
         return { kind: 'ready', text: '🎁 Not played yet today. Rewards are waiting!' };
     },
@@ -1558,7 +1579,7 @@ const Hub = {
         if (!st.canPlay && !w.spinning) {
             area.appendChild(this.notice(st.alreadyToday
                 ? '🕐 You\'ve already spun the wheel today. Come back tomorrow!'
-                : `⚠️ You have ${st.credits}/${MAX_CREDITS} credits. You need ${MINIGAME_MAX_CREDITS} or fewer to spin, since you could win up to 5 more (max is ${MAX_CREDITS}).`, 'warn'));
+                : `⚠️ You have ${st.credits}/${MAX_CREDITS} credits. You need ${minigameMaxCredits()} or fewer to spin, since you could win up to ${5 + christmasBonus()} more (max is ${MAX_CREDITS}).`, 'warn'));
         }
 
         const gradient = `conic-gradient(${WHEEL_COLORS.map((c, i) => `${c} ${i * angle}deg ${(i + 1) * angle}deg`).join(', ')})`;
@@ -1633,7 +1654,7 @@ const Hub = {
         if (!st.canPlay && !st.active && !g.result) {
             area.appendChild(this.notice(st.alreadyToday
                 ? '🕐 You already played today. Come back tomorrow!'
-                : `⚠️ You have ${st.credits}/${MAX_CREDITS} credits. You need ${MINIGAME_MAX_CREDITS} or fewer to play, since you could win up to 5 more (max is ${MAX_CREDITS}).`, 'warn'));
+                : `⚠️ You have ${st.credits}/${MAX_CREDITS} credits. You need ${minigameMaxCredits()} or fewer to play, since you could win up to ${5 + christmasBonus()} more (max is ${MAX_CREDITS}).`, 'warn'));
         }
 
         if (!st.active && !g.result && st.canPlay) {
@@ -1712,7 +1733,7 @@ const Hub = {
         if (!st.canPlay && !st.active && !m.result) {
             area.appendChild(this.notice(st.alreadyToday
                 ? '🕐 You already played today. Come back tomorrow!'
-                : `⚠️ You have ${st.credits}/${MAX_CREDITS} credits. You need ${MINIGAME_MAX_CREDITS} or fewer to play, since you could win up to 5 more (max is ${MAX_CREDITS}).`, 'warn'));
+                : `⚠️ You have ${st.credits}/${MAX_CREDITS} credits. You need ${minigameMaxCredits()} or fewer to play, since you could win up to ${5 + christmasBonus()} more (max is ${MAX_CREDITS}).`, 'warn'));
         }
         if (!st.active && !m.result && st.canPlay) {
             area.appendChild(h('p', { class: 'page-sub', text: 'Reward: 50% chance of +2 credits, 40% +3, 10% +5, and a 50% chance of a bonus gem (guaranteed on Sundays).' }));

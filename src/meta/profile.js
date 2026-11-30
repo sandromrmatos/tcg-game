@@ -48,7 +48,7 @@ const MEMORY_BOARD_SIZE = 16;
  *   sorting          by time: under 0:40 → 5🪙 +1💜 · 1:00 → 3🪙, 50% 💜 · 1:15 → 2🪙 · slower → 1🪙
  *   puzzle           by time: up to 3:00 → 5🪙 +1💜 · 5:00 → 3🪙, 50% 💜 ·
  *                    8:00 → 2🪙 · slower → 1🪙
- *   tetris           by score: 20+ → 5🪙 +1💜 · 10+ → 3🪙, 50% 💜 · 5+ → 2🪙 · less → 1🪙
+ *   tetris           by score: 25+ → 5🪙 +1💜 · 13+ → 3🪙, 50% 💜 · 6+ → 2🪙 · less → 1🪙
  * Sundays: every finished game pays at least 1💜, and the best tier pays 2💜.
  */
 const ARCADE_GAMES = ['sorting', 'puzzle', 'tetris', 'candy', 'snake'];
@@ -60,16 +60,16 @@ const ARCADE_SCORE_GAMES = ['tetris', 'candy', 'snake'];
 // 50% of the time, always on Sundays.
 const CANDY_TIERS = [{ from: 4000, credits: 5, gem: 0.5 }, { from: 3000, credits: 3, gem: 0 },
     { from: 2500, credits: 2, gem: 0 }, { from: 0, credits: 1, gem: 0 }];
-const SNAKE_TIERS = [{ from: 18, credits: 5, gem: 0.5 }, { from: 15, credits: 3, gem: 0 },
-    { from: 10, credits: 2, gem: 0 }, { from: 0, credits: 1, gem: 0 }];
+const SNAKE_TIERS = [{ from: 22, credits: 5, gem: 0.5 }, { from: 18, credits: 3, gem: 0 },
+    { from: 12, credits: 2, gem: 0 }, { from: 0, credits: 1, gem: 0 }];
 const ARCADE_SET = 'TR';
 const ARCADE_TIME_TIERS = [{ upTo: 180, credits: 5, gem: 1 }, { upTo: 300, credits: 3, gem: 0.5 },
     { upTo: 480, credits: 2, gem: 0 }, { upTo: Infinity, credits: 1, gem: 0 }];
 // Creature Sorting is quicker: under 40 seconds is the best tier (whole seconds, so 39 is the last).
 const SORTING_TIME_TIERS = [{ upTo: 39, credits: 5, gem: 1 }, { upTo: 60, credits: 3, gem: 0.5 },
     { upTo: 75, credits: 2, gem: 0 }, { upTo: Infinity, credits: 1, gem: 0 }];
-const ARCADE_SCORE_TIERS = [{ from: 20, credits: 5, gem: 1 }, { from: 10, credits: 3, gem: 0.5 },
-    { from: 5, credits: 2, gem: 0 }, { from: 0, credits: 1, gem: 0 }];
+const ARCADE_SCORE_TIERS = [{ from: 25, credits: 5, gem: 1 }, { from: 13, credits: 3, gem: 0.5 },
+    { from: 6, credits: 2, gem: 0 }, { from: 0, credits: 1, gem: 0 }];
 
 const RARITIES = {
     1: { name: 'Common',   icon: '🟢', color: '#90EE90', cost: 1 },
@@ -90,6 +90,32 @@ function dayKey(d = new Date()) {
 
 function isSundayToday(d = new Date()) {
     return d.getDay() === 0;
+}
+
+// ---- Christmas event: 20–25 December, every year ----------------------------
+// Every finished mini-game and every claimed daily challenge pays 1 extra credit.
+const CHRISTMAS_BONUS = 1;
+
+/** True from 20 to 25 December. `d` can be a Date or a "YYYY-MM-DD" day key. */
+function isChristmasEvent(d = new Date()) {
+    if (typeof d === 'string') {
+        const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(d);
+        return !!m && +m[1] === 12 && +m[2] >= 20 && +m[2] <= 25;
+    }
+    return d.getMonth() === 11 && d.getDate() >= 20 && d.getDate() <= 25;
+}
+
+/** The extra credit a finished mini-game pays today (0 outside the event). */
+function christmasBonus(d = new Date()) {
+    return isChristmasEvent(d) ? CHRISTMAS_BONUS : 0;
+}
+
+/**
+ * The most credits a player can hold and still start a mini-game: a game can
+ * pay up to 5 (6 at Christmas), and credits cap at MAX_CREDITS.
+ */
+function minigameMaxCredits(d = new Date()) {
+    return MINIGAME_MAX_CREDITS - christmasBonus(d);
 }
 
 function randInt(n) {
@@ -929,7 +955,7 @@ const Profile = {
     wheelStatus() {
         this.regen();
         const alreadyToday = this.s.lastSpinDate === dayKey();
-        const tooMany = this.s.credits > MINIGAME_MAX_CREDITS;
+        const tooMany = this.s.credits > minigameMaxCredits();
         return { canPlay: !alreadyToday && !tooMany, alreadyToday, tooMany, credits: this.s.credits, sunday: isSundayToday() };
     },
 
@@ -937,19 +963,20 @@ const Profile = {
         const st = this.wheelStatus();
         if (st.alreadyToday) return { error: 'You already spun the wheel today. Come back tomorrow!' };
         if (st.tooMany) {
-            return { error: `You have too many credits to spin right now. Use some credits until you have ${MINIGAME_MAX_CREDITS} or fewer, since you could win up to 5 more.` };
+            return { error: `You have too many credits to spin right now. Use some credits until you have ${minigameMaxCredits()} or fewer, since you could win up to ${5 + christmasBonus()} more.` };
         }
         const segments = this.wheelSegments(st.sunday);
         const index = randInt(segments.length);
         const seg = segments[index];
-        this._addCredits(seg.credits);
+        const bonus = christmasBonus();
+        this._addCredits(seg.credits + bonus);
         this.s.gems += seg.gems;
         const today = dayKey();
         this.s.lastSpinDate = today;
         this.s.wheelDays[today] = true;
-        this.s.minigameResults.wheel = { date: today, credits: seg.credits, gems: seg.gems };
+        this.s.minigameResults.wheel = { date: today, credits: seg.credits + bonus, gems: seg.gems };
         this.touch('wheel', { immediate: true });
-        return { index, creditsWon: seg.credits, gemsWon: seg.gems };
+        return { index, creditsWon: seg.credits + bonus, gemsWon: seg.gems, christmas: bonus };
     },
 
     // -----------------------------------------------------------------------
@@ -960,7 +987,7 @@ const Profile = {
         this.regen();
         const active = !!this.s.guessGame;
         const alreadyToday = this.s.lastGuessDate === dayKey();
-        const tooMany = this.s.credits > MINIGAME_MAX_CREDITS;
+        const tooMany = this.s.credits > minigameMaxCredits();
         return {
             canPlay: !alreadyToday && !tooMany && !active,
             alreadyToday, tooMany, active,
@@ -974,7 +1001,7 @@ const Profile = {
         if (st.active) return { error: 'You already have an active game in progress. Complete it first!' };
         if (st.alreadyToday) return { error: 'You already played the number guessing game today. Come back tomorrow!' };
         if (st.tooMany) {
-            return { error: `You have ${st.credits}/${MAX_CREDITS} credits. You need ${MINIGAME_MAX_CREDITS} or fewer to play, since you could win up to 5 more.` };
+            return { error: `You have ${st.credits}/${MAX_CREDITS} credits. You need ${minigameMaxCredits()} or fewer to play, since you could win up to ${5 + christmasBonus()} more.` };
         }
         this.s.guessGame = { target: GUESS_MIN + randInt(GUESS_MAX - GUESS_MIN + 1), count: 0, date: dayKey() };
         // Saved at once, so a refresh cannot re-roll the number.
@@ -1002,7 +1029,7 @@ const Profile = {
             return { correct: false, feedback: n < game.target ? 'higher' : 'lower', count: game.count };
         }
 
-        const creditsWon = this.guessCreditsFor(game.count);
+        const creditsWon = this.guessCreditsFor(game.count) + christmasBonus();
         const gemsWon = isSundayToday() ? 1 : (Math.random() < 0.5 ? 1 : 0);
         this.regen();
         this._addCredits(creditsWon);
@@ -1025,7 +1052,7 @@ const Profile = {
         this.regen();
         const g = this.s.memoryGame;
         const alreadyToday = this.s.lastMemoryDate === dayKey();
-        const tooMany = this.s.credits > MINIGAME_MAX_CREDITS;
+        const tooMany = this.s.credits > minigameMaxCredits();
         return {
             canPlay: !alreadyToday && !tooMany && !g,
             alreadyToday, tooMany, active: !!g,
@@ -1040,7 +1067,7 @@ const Profile = {
         if (st.active) return { error: 'You already have an active game in progress. Complete it first!' };
         if (st.alreadyToday) return { error: 'You already played the memory game today. Come back tomorrow!' };
         if (st.tooMany) {
-            return { error: `You have ${st.credits}/${MAX_CREDITS} credits. You need ${MINIGAME_MAX_CREDITS} or fewer to play, since you could win up to 5 more.` };
+            return { error: `You have ${st.credits}/${MAX_CREDITS} credits. You need ${minigameMaxCredits()} or fewer to play, since you could win up to ${5 + christmasBonus()} more.` };
         }
         const board = MEMORY_IMAGES.concat(MEMORY_IMAGES);
         for (let i = board.length - 1; i > 0; i--) {
@@ -1084,7 +1111,7 @@ const Profile = {
 
         // All 8 pairs: 50% +2, 40% +3, 10% +5 credits; 50% +1 gem (sure on Sundays).
         const r = Math.random() * 100;
-        const creditsWon = r < 50 ? 2 : r < 90 ? 3 : 5;
+        const creditsWon = (r < 50 ? 2 : r < 90 ? 3 : 5) + christmasBonus();
         const gemsWon = isSundayToday() ? 1 : (Math.random() < 0.5 ? 1 : 0);
         this.regen();
         this._addCredits(creditsWon);
@@ -1123,7 +1150,7 @@ const Profile = {
         const active = !!g && g.key === key;
         const busyElsewhere = !!g && g.key !== key;
         const alreadyToday = this.s.arcadeLast[key] === dayKey();
-        const tooMany = this.s.credits > MINIGAME_MAX_CREDITS;
+        const tooMany = this.s.credits > minigameMaxCredits();
         const locked = !this.arcadeUnlocked(key);
         return {
             locked, lockText: locked ? this.arcadeLockText(key) : '', active, busyElsewhere, alreadyToday, tooMany,
@@ -1142,7 +1169,7 @@ const Profile = {
         if (st.active) return { ok: true, game: st.game };
         if (st.busyElsewhere) return { error: 'Finish the mini-game you already started first.' };
         if (st.alreadyToday) return { error: 'You already played this today. Come back tomorrow!' };
-        if (st.tooMany) return { error: `You need ${MINIGAME_MAX_CREDITS} or fewer credits to play.` };
+        if (st.tooMany) return { error: `You need ${minigameMaxCredits()} or fewer credits to play.` };
         this.s.arcadeGame = { key, date: dayKey(), startedAt: Date.now(), seed: 1 + randInt(2147483000), score: 0 };
         this.touch('arcade', { immediate: true });
         return { ok: true, game: Object.assign({}, this.s.arcadeGame) };
@@ -1183,6 +1210,7 @@ const Profile = {
             ? Math.max(g.score, Math.floor(Number(result.score) || 0))
             : Math.max(1, Math.floor((Date.now() - g.startedAt) / 1000));
         const reward = this.arcadeReward(key, value);
+        reward.credits += christmasBonus();
         this.regen();
         this._addCredits(reward.credits);
         this.s.gems += reward.gems;

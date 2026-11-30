@@ -89,18 +89,47 @@ function dailyEvolves(card) {
 // exist would be no restriction at all).
 // ---------------------------------------------------------------------------
 
+/**
+ * The rules that used to ban a kind of card outright ("no creatures with an
+ * ability") now allow a few: at most 2, 4 or 6 of them (`count`). A rule
+ * saved before that (no count) still bans them all, so today's challenges
+ * don't change under the player.
+ *   test(r, card)  is the card of the limited kind
+ *   all(r)         label of the old ban, more(r)  label of the limit's kind
+ */
+function dailyCapRule({ group, test, all, more, available, make = () => ({}) }) {
+    return {
+        group,
+        available,
+        label: r => (r.count === undefined ? all(r) : `At most ${r.count} ${more(r)}`),
+        allows: (r, c) => r.count !== undefined || !test(r, c),
+        deckCheck: (r, ids) => {
+            if (r.count === undefined) return null;
+            const n = ids.filter(id => test(r, getCardData(id))).length;
+            return n > r.count ? `The deck has ${n}.` : null;
+        },
+        // How many cards of a kind a deck may hold, for the auto team (autoteam.js).
+        cap: r => (r.count === undefined ? null : { test: c => !!c && test(r, c), max: r.count }),
+        make: (ctx, rng, tier) => {
+            const params = make(ctx, rng, tier);
+            return params ? Object.assign(params, { count: rng.pick([2, 4, 6]) }) : null;
+        }
+    };
+}
+
 const DAILY_RESTRICTIONS = {
-    noType: {
+    noType: dailyCapRule({
         group: 'type',
-        label: r => `No ${r.types.join(' or ')} creatures`,
-        allows: (r, c) => !isCreature(c) || !r.types.includes(getCardType(c)),
+        test: (r, c) => isCreature(c) && r.types.includes(getCardType(c)),
+        all: r => `No ${r.types.join(' or ')} creatures`,
+        more: r => `${r.types.join(' or ')} creature cards`,
         make: (ctx, rng, tier) => {
             const types = rng.shuffle(ctx.ownedTypes.slice());
             const n = tier === 'hard' ? 2 : 1;
             if (types.length <= n) return null;
             return { types: types.slice(0, n).sort() };
         }
-    },
+    }),
     noItems: {
         group: 'items',
         label: () => 'No item cards',
@@ -127,16 +156,18 @@ const DAILY_RESTRICTIONS = {
         available: ctx => ctx.sets.length >= 2,
         make: (ctx, rng) => ({ setId: rng.pick(ctx.sets) })
     },
-    evolvingOnly: {
+    evolvingOnly: dailyCapRule({
         group: 'evo',
-        label: () => 'Only creatures that evolve or evolve from another card',
-        allows: (r, c) => !isCreature(c) || dailyEvolves(c)
-    },
-    nonEvolvingOnly: {
+        test: (r, c) => isCreature(c) && !dailyEvolves(c),
+        all: () => 'Only creatures that evolve or evolve from another card',
+        more: () => "creature cards that don't evolve"
+    }),
+    nonEvolvingOnly: dailyCapRule({
         group: 'evo',
-        label: () => "Only creatures that don't evolve",
-        allows: (r, c) => !isCreature(c) || !dailyEvolves(c)
-    },
+        test: (r, c) => isCreature(c) && dailyEvolves(c),
+        all: () => "Only creatures that don't evolve",
+        more: () => 'creature cards that evolve or evolve from another card'
+    }),
     noStage3: {
         group: 'evo',
         label: () => 'No Stage 3 creatures',
@@ -149,24 +180,27 @@ const DAILY_RESTRICTIONS = {
         allows: (r, c) => c.rarity !== 4,
         available: ctx => ctx.ownsRarity[4] > 0
     },
-    commonUncommon: {
+    commonUncommon: dailyCapRule({
         group: 'rarity',
-        label: () => 'Only Common and Uncommon cards',
-        allows: (r, c) => !(c.rarity >= 3),
+        test: (r, c) => c.rarity >= 3,
+        all: () => 'Only Common and Uncommon cards',
+        more: () => 'Rare or better cards',
         available: ctx => ctx.ownsRarity[3] + ctx.ownsRarity[4] > 0
-    },
-    noAbilities: {
+    }),
+    noAbilities: dailyCapRule({
         group: 'ability',
-        label: () => 'No creatures with an ability',
-        allows: (r, c) => !isCreature(c) || !c.abilityName
-    },
+        test: (r, c) => isCreature(c) && !!c.abilityName,
+        all: () => 'No creatures with an ability',
+        more: () => 'creature cards with an ability'
+    }),
     // The HP limit changes from day to day: 90, 100 or 110 (older saves: 100).
-    noHighHp: {
+    noHighHp: dailyCapRule({
         group: 'hp',
-        label: r => `No creatures with ${r.hp || 100} HP or more`,
-        allows: (r, c) => !isCreature(c) || c.hp < (r.hp || 100),
+        test: (r, c) => isCreature(c) && c.hp >= (r.hp || 100),
+        all: r => `No creatures with ${r.hp || 100} HP or more`,
+        more: r => `creature cards with ${r.hp || 100} HP or more`,
         make: (ctx, rng) => ({ hp: rng.pick([90, 100, 110]) })
-    },
+    }),
     twoMovesMin: {
         group: 'moves',
         label: r => `At least ${r.count} creature cards with 2 moves`,
@@ -186,23 +220,12 @@ const DAILY_RESTRICTIONS = {
         cap: r => ({ test: dailyTwoMoves, max: r.count }),
         make: () => ({ count: 5 })
     },
-    // At most 2, 4 or 6 creature cards with a move that has an effect.
-    // Challenges saved before the limit existed (no count) still ban them all.
-    noMoveEffects: {
+    noMoveEffects: dailyCapRule({
         group: 'effects',
-        label: r => r.count === undefined
-            ? 'No creatures with a move that has an effect (only plain damage moves)'
-            : `At most ${r.count} creature cards with a move that has an effect`,
-        allows: (r, c) => r.count !== undefined || !dailyMoveEffect(c),
-        deckCheck: (r, ids) => {
-            if (r.count === undefined) return null;
-            const n = ids.filter(id => dailyMoveEffect(getCardData(id))).length;
-            return n > r.count ? `The deck has ${n}.` : null;
-        },
-        // How many cards of a kind a deck may hold, for the auto team (autoteam.js).
-        cap: r => (r.count === undefined ? null : { test: dailyMoveEffect, max: r.count }),
-        make: (ctx, rng) => ({ count: rng.pick([2, 4, 6]) })
-    },
+        test: (r, c) => dailyMoveEffect(c),
+        all: () => 'No creatures with a move that has an effect (only plain damage moves)',
+        more: () => 'creature cards with a move that has an effect'
+    }),
     minRarity: {
         group: 'rarity',
         label: r => `At least ${r.count} ${Collection.rarity(r.rarity).name} cards`,
@@ -438,8 +461,11 @@ const Daily = {
         const need = restrictions.find(r => r.id === 'minRarity');
         const twoMin = restrictions.find(r => r.id === 'twoMovesMin');
         const twoMax = restrictions.find(r => r.id === 'twoMovesMax');
-        const effMax = restrictions.find(r => r.id === 'noMoveEffects' && r.count !== undefined);
-        let total = 0, items = 0, stage1 = false, rareCreatures = 0, rareItems = 0, twoMoves = 0, effects = 0;
+        // "At most N cards of a kind" rules: copies over the limit can't be used.
+        const caps = restrictions.map(r => DAILY_RESTRICTIONS[r.id] && DAILY_RESTRICTIONS[r.id].cap && DAILY_RESTRICTIONS[r.id].cap(r))
+            .filter(c => c && c.test !== dailyTwoMoves);
+        const capped = caps.map(() => 0);
+        let total = 0, items = 0, stage1 = false, rareCreatures = 0, rareItems = 0, twoMoves = 0;
         for (const card of cardDatabase) {
             const owned = this._copies(card.id);
             if (owned <= 0 || !Profile.isSetUnlocked(card.set) || !allowed(card)) continue;
@@ -448,7 +474,7 @@ const Daily = {
             else total += n;
             if (card.stage === 'Stage 1') stage1 = true;
             if (dailyTwoMoves(card)) twoMoves += n;
-            if (dailyMoveEffect(card)) effects += n;
+            caps.forEach((c, i) => { if (c.test(card)) capped[i] += n; });
             if (need && card.rarity === need.rarity) {
                 if (isItem(card)) rareItems += n;
                 else rareCreatures += n;
@@ -458,7 +484,7 @@ const Daily = {
         if (twoMin && twoMoves < twoMin.count) return false;
         // With a cap on 2-move creatures, the copies over the cap can't be used.
         if (twoMax) total -= Math.max(0, twoMoves - twoMax.count);
-        if (effMax) total -= Math.max(0, effects - effMax.count);
+        caps.forEach((c, i) => { total -= Math.max(0, capped[i] - c.max); });
         return stage1 && total + Math.min(items, itemCap) >= DECK_SIZE;
     },
 
@@ -594,7 +620,8 @@ const Daily = {
 
     rewardText(modeId) {
         const r = DAILY_REWARDS[modeId];
-        const parts = [`🪙 ${plural(r.credits, 'credit')}`];
+        const xmas = christmasBonus();
+        const parts = [`🪙 ${plural(r.credits + xmas, 'credit')}${xmas ? ' (🎄 +1 for Christmas)' : ''}`];
         if (r.gemChance >= 1) parts.push('💜 1 gem');
         else if (r.gemChance) parts.push(`${Math.round(r.gemChance * 100)}% chance of 💜 1 gem`);
         const grade = r.minRarity === 3 ? 'Rare or Epic' : 'Uncommon or better';
@@ -632,8 +659,10 @@ const Daily = {
         if (!reward) return { error: 'Unknown reward.' };
 
         Profile.regen();
-        if (MAX_CREDITS - Profile.s.credits < reward.credits) {
-            return { error: `Not enough room for ${plural(reward.credits, 'credit')} (${Profile.s.credits}/${MAX_CREDITS}). Spend some credits first.` };
+        // Christmas: a challenge completed from 20 to 25 December pays 1 more credit.
+        const credits = reward.credits + christmasBonus(entry.date);
+        if (MAX_CREDITS - Profile.s.credits < credits) {
+            return { error: `Not enough room for ${plural(credits, 'credit')} (${Profile.s.credits}/${MAX_CREDITS}). Spend some credits first.` };
         }
         let cardSet = null;
         if (reward.card === 'choose') {
@@ -644,7 +673,7 @@ const Daily = {
             cardSet = sets[randInt(sets.length)];
         }
 
-        const out = { credits: Profile._addCredits(reward.credits), gems: 0, card: null };
+        const out = { credits: Profile._addCredits(credits), gems: 0, card: null, christmas: credits > reward.credits };
         if (reward.gemChance && Math.random() < reward.gemChance) {
             Profile.s.gems += 1;
             out.gems = 1;

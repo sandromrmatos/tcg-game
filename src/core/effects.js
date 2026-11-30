@@ -1936,17 +1936,18 @@ function cantRetreatIf(test, why) {
 EffectRegistry.register('spiritFillet', cantRetreatIf(ctx => Status.any(ctx.defender), 'has no status condition'));
 EffectRegistry.register('resonanceCrash', cantRetreatIf(ctx => !!ctx.defender.data.abilityEffect, 'has no ability'));
 
-// Chargorb Electro and Rusty — "Flip a coin for each card in your hand. 30 damage for each heads."
+// Chargorb Electro and Rusty — 20+: "Flip a coin for each card in your hand.
+// This move does 20 extra damage for each heads." The 20 is printed damage.
 EffectRegistry.register('voltGust', {
     async onDamageCalc(ctx) {
         const coins = ctx.me.hand.length;
         if (!coins) {
             await ctx.say('No cards in hand: no coins to flip.', { kind: 'info', pace: 0.5 });
-            return 0;
+            return ctx.damage;
         }
         const { heads } = await ctx.flipMany(coins, ctx.move.name);
-        await ctx.say(`${heads} heads: ${30 * heads} damage.`, { kind: 'damage', pace: 0.5 });
-        return 30 * heads;
+        if (heads) await ctx.say(`${heads} heads: +${20 * heads} damage.`, { kind: 'damage', pace: 0.5 });
+        return ctx.damage + 20 * heads;
     }
 });
 
@@ -2173,7 +2174,7 @@ const EXPECTED_DAMAGE = {
     aeroSnap: (move, v) => move.damage + (v.attacker.accessory ? 20 : 0),
     pieceGlide: (move, v) => move.damage + (v.attacker.accessory ? 30 : 0),
     // Crystal Canopy promos
-    voltGust: (move, v) => 15 * gameState[v.side].hand.length,
+    voltGust: (move, v) => move.damage + 10 * gameState[v.side].hand.length,
     // Mythical
     angryScratch: move => move.damage + 15,
     violentSting: () => 120,                  // 6 rolls on average

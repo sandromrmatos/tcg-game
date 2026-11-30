@@ -13,11 +13,15 @@
 const DeckBuilder = {
     cards: [],           // card ids, with duplicates
     editingName: null,
-    setFilter: 'all',    // 'all' or a set id
-    typeFilter: 'all',
-    stageFilter: 'all',
-    rarityFilter: 'all',
-    traitFilter: 'all',
+    // Multi-select filters: each is a Set of chosen values, and an empty Set
+    // means "all". Sets, types, stages and rarities match any chosen value;
+    // features must all hold (e.g. "Has an ability" and "2 moves").
+    setFilter: new Set(),
+    typeFilter: new Set(),
+    stageFilter: new Set(),
+    rarityFilter: new Set(),
+    traitFilter: new Set(),
+    filterOpen: null,    // the filter whose options are showing
     search: '',
 
     /** Card features to filter by, each with its opposite. */
@@ -41,11 +45,12 @@ const DeckBuilder = {
         this.cards = [];
         this.qa = !!opts.qa;
         this.editingName = existingName || null;
-        this.setFilter = 'all';
-        this.typeFilter = 'all';
-        this.stageFilter = 'all';
-        this.rarityFilter = 'all';
-        this.traitFilter = 'all';
+        this.setFilter = new Set();
+        this.typeFilter = new Set();
+        this.stageFilter = new Set();
+        this.rarityFilter = new Set();
+        this.traitFilter = new Set();
+        this.filterOpen = null;
         this.search = '';
         // Energy types: a new deck follows its main type until the player
         // picks types themselves.
@@ -99,16 +104,91 @@ const DeckBuilder = {
 
     /** Makes the filter controls show the filters actually in use. */
     syncControls() {
-        const typeSelect = document.getElementById('builder-type-filter');
-        if (typeSelect) typeSelect.value = this.typeFilter;
-        const stageSelect = document.getElementById('builder-stage-filter');
-        if (stageSelect) stageSelect.value = this.stageFilter;
-        const raritySelect = document.getElementById('builder-rarity-filter');
-        if (raritySelect) raritySelect.value = this.rarityFilter;
-        const traitSelect = document.getElementById('builder-trait-filter');
-        if (traitSelect) traitSelect.value = this.traitFilter;
+        this.renderMultiFilters();
         const searchInput = document.getElementById('builder-search');
         if (searchInput) searchInput.value = this.search;
+    },
+
+    /** The options of each multi-select filter: [value, label]. */
+    filterOptions() {
+        const rarity = r => {
+            const info = typeof Collection !== 'undefined' ? Collection.rarity(r) : { icon: '', name: `Rarity ${r}` };
+            return [String(r), `${info.icon} ${info.name}`.trim()];
+        };
+        return {
+            type: { label: 'Types', key: 'typeFilter',
+                options: Array.from(new Set(cardDatabase.map(c => getCardType(c)))).sort().map(t => [t, t]) },
+            stage: { label: 'Stages', key: 'stageFilter',
+                options: Array.from(new Set(cardDatabase.map(c => c.stage))).map(s => [s, s]) },
+            rarity: { label: 'Rarities', key: 'rarityFilter',
+                options: [1, 2, 3, 4, 5].filter(r => cardDatabase.some(c => c.rarity === r)).map(rarity) },
+            trait: { label: 'Features', key: 'traitFilter', all: true,
+                options: this.TRAITS.map(t => [t.id, t.label]) }
+        };
+    },
+
+    /**
+     * Each filter is a button ("Types: Mystic, Wind ▾") that opens a list of
+     * toggles; any number can be on. Tapping the button again closes it.
+     */
+    renderMultiFilters() {
+        const defs = this.filterOptions();
+        for (const [id, def] of Object.entries(defs)) {
+            const host = document.getElementById(`builder-${id}-filter`);
+            if (!host) continue;
+            host.innerHTML = '';
+            const chosen = this[def.key];
+            const names = def.options.filter(([v]) => chosen.has(v)).map(([, label]) => label);
+            const open = this.filterOpen === id;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'multi-filter-btn' + (chosen.size ? ' multi-filter-on' : '') + (open ? ' multi-filter-open' : '');
+            btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            btn.setAttribute('aria-controls', `builder-${id}-options`);
+            btn.textContent = `${def.label}: ${names.length ? (names.length > 2 ? `${names.length} chosen` : names.join(', ')) : 'All'} ▾`;
+            btn.title = names.length ? names.join(', ') : `All ${def.label.toLowerCase()}`;
+            btn.onclick = () => { this.filterOpen = open ? null : id; this.renderMultiFilters(); };
+            host.appendChild(btn);
+            if (!open) continue;
+            const panel = document.createElement('div');
+            panel.className = 'multi-filter-panel';
+            panel.id = `builder-${id}-options`;
+            panel.setAttribute('role', 'group');
+            panel.setAttribute('aria-label', def.label);
+            for (const [value, label] of def.options) {
+                const on = chosen.has(value);
+                const opt = document.createElement('button');
+                opt.type = 'button';
+                opt.className = 'multi-filter-opt' + (on ? ' multi-filter-opt-on' : '');
+                opt.setAttribute('aria-pressed', on ? 'true' : 'false');
+                opt.textContent = (on ? '✓ ' : '') + label;
+                opt.onclick = () => {
+                    if (on) chosen.delete(value); else chosen.add(value);
+                    this.renderMultiFilters();
+                    this.renderPool();
+                };
+                panel.appendChild(opt);
+            }
+            if (def.all) {
+                const note = document.createElement('span');
+                note.className = 'multi-filter-note';
+                note.textContent = 'Cards must have every feature chosen.';
+                panel.appendChild(note);
+            }
+            host.appendChild(panel);
+        }
+        const clear = document.getElementById('builder-filters-clear');
+        const any = ['setFilter', 'typeFilter', 'stageFilter', 'rarityFilter', 'traitFilter'].some(k => this[k].size);
+        if (clear) {
+            clear.hidden = !any;
+            clear.onclick = () => {
+                for (const k of ['setFilter', 'typeFilter', 'stageFilter', 'rarityFilter', 'traitFilter']) this[k].clear();
+                this.filterOpen = null;
+                this.buildControls();
+                this.renderMultiFilters();
+                this.renderPool();
+            };
+        }
     },
 
     // -----------------------------------------------------------------------
@@ -159,8 +239,9 @@ const DeckBuilder = {
         setText('builder-energy-summary', types.length === ENERGY_TYPES.length
             ? 'All'
             : types.map(t => ENERGY_ICONS[t]).join(' '));
-        const set = this.setFilter === 'all' ? null : cardSets.find(s => s.id === this.setFilter);
-        setText('builder-sets-summary', set ? set.name : 'All sets');
+        const sets = cardSets.filter(s => this.setFilter.has(s.id));
+        setText('builder-sets-summary', !sets.length ? 'All sets'
+            : sets.length > 2 ? `${sets.length} sets` : sets.map(s => s.name).join(', '));
     },
 
     // -----------------------------------------------------------------------
@@ -176,17 +257,22 @@ const DeckBuilder = {
             const entries = [{ id: 'all', name: 'All sets' }].concat(
                 sets.map(s => ({ id: s.id, name: s.name })));
 
+            // Any number of sets can be on; "All sets" clears them. The menu
+            // stays open so several can be picked.
             for (const entry of entries) {
                 const tab = document.createElement('button');
                 tab.className = 'set-tab';
                 tab.type = 'button';
-                tab.textContent = entry.name;
-                tab.classList.toggle('set-tab-active', this.setFilter === entry.id);
+                const active = entry.id === 'all' ? this.setFilter.size === 0 : this.setFilter.has(entry.id);
+                tab.textContent = (active && entry.id !== 'all' ? '✓ ' : '') + entry.name;
+                tab.classList.toggle('set-tab-active', active);
+                tab.setAttribute('aria-pressed', active ? 'true' : 'false');
                 tab.onclick = () => {
-                    this.setFilter = entry.id;
-                    // One choice, so the menu closes and hands the space back.
-                    this.openMenu(null);
+                    if (entry.id === 'all') this.setFilter.clear();
+                    else if (this.setFilter.has(entry.id)) this.setFilter.delete(entry.id);
+                    else this.setFilter.add(entry.id);
                     this.buildControls();
+                    this.renderMultiFilters();
                     this.renderPool();
                 };
                 tabs.appendChild(tab);
@@ -194,59 +280,7 @@ const DeckBuilder = {
         }
         this.renderMenuSummaries();
 
-        // Type filter, generated from the types actually present.
-        const typeSelect = document.getElementById('builder-type-filter');
-        if (typeSelect && typeSelect.options.length === 0) {
-            const types = ['all'].concat(
-                Array.from(new Set(cardDatabase.map(c => getCardType(c)))).sort());
-            for (const type of types) {
-                const option = document.createElement('option');
-                option.value = type;
-                option.textContent = type === 'all' ? 'All types' : type;
-                typeSelect.appendChild(option);
-            }
-            typeSelect.addEventListener('change', () => {
-                this.typeFilter = typeSelect.value;
-                this.renderPool();
-            });
-        }
-
-        const stageSelect = document.getElementById('builder-stage-filter');
-        if (stageSelect && stageSelect.options.length === 0) {
-            const stages = ['all'].concat(
-                Array.from(new Set(cardDatabase.map(c => c.stage))));
-            for (const stage of stages) {
-                const option = document.createElement('option');
-                option.value = stage;
-                option.textContent = stage === 'all' ? 'All stages' : stage;
-                stageSelect.appendChild(option);
-            }
-            stageSelect.addEventListener('change', () => {
-                this.stageFilter = stageSelect.value;
-                this.renderPool();
-            });
-        }
-
-        const fillSelect = (id, options, onChange) => {
-            const select = document.getElementById(id);
-            if (!select || select.options.length) return;
-            for (const [value, text] of options) {
-                const option = document.createElement('option');
-                option.value = value;
-                option.textContent = text;
-                select.appendChild(option);
-            }
-            select.addEventListener('change', () => { onChange(select.value); this.renderPool(); });
-        };
-        fillSelect('builder-rarity-filter',
-            [['all', 'All rarities']].concat([1, 2, 3, 4].map(r => {
-                const info = typeof Collection !== 'undefined' ? Collection.rarity(r) : { icon: '', name: `Rarity ${r}` };
-                return [String(r), `${info.icon} ${info.name}`.trim()];
-            })),
-            v => { this.rarityFilter = v; });
-        fillSelect('builder-trait-filter',
-            [['all', 'All features']].concat(this.TRAITS.map(t => [t.id, t.label])),
-            v => { this.traitFilter = v; });
+        // Types, stages, rarities and features: multi-select (renderMultiFilters).
 
         const searchInput = document.getElementById('builder-search');
         if (searchInput && !searchInput.dataset.bound) {
@@ -335,12 +369,12 @@ const DeckBuilder = {
                 if (Profile.ownedAny(card.id) <= 0) return false;
                 if (!Profile.isSetUnlocked(card.set)) return false;
             }
-            if (this.setFilter !== 'all' && card.set !== this.setFilter) return false;
-            if (this.typeFilter !== 'all' && getCardType(card) !== this.typeFilter) return false;
-            if (this.stageFilter !== 'all' && card.stage !== this.stageFilter) return false;
-            if (this.rarityFilter !== 'all' && String(card.rarity) !== this.rarityFilter) return false;
-            if (this.traitFilter !== 'all') {
-                const trait = this.TRAITS.find(t => t.id === this.traitFilter);
+            if (this.setFilter.size && !this.setFilter.has(card.set)) return false;
+            if (this.typeFilter.size && !this.typeFilter.has(getCardType(card))) return false;
+            if (this.stageFilter.size && !this.stageFilter.has(card.stage)) return false;
+            if (this.rarityFilter.size && !this.rarityFilter.has(String(card.rarity))) return false;
+            for (const id of this.traitFilter) {
+                const trait = this.TRAITS.find(t => t.id === id);
                 if (trait && !trait.test(card)) return false;
             }
             if (this.search) {

@@ -119,8 +119,9 @@ const DAMAGE_MODIFIERS = [
     {
         id: 'gearBoost',
         label: 'Gear Boost',
-        test: ctx => cardAbilityOn(ctx.attacker, 'gearBoost') && !!ctx.attacker.accessory,
-        apply: (ctx, dmg) => passiveBonus('gearBoost', dmg + 20)
+        // With an accessory its attacks deal 20 more; without one, 20 less.
+        test: ctx => cardAbilityOn(ctx.attacker, 'gearBoost'),
+        apply: (ctx, dmg) => passiveBonus('gearBoost', ctx.attacker.accessory ? dmg + 20 : Math.max(0, dmg - 20))
     },
     {
         // Heliboo: every creature of its side wearing an accessory, one bonus however many Heliboo.

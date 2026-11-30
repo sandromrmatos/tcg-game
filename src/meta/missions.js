@@ -111,11 +111,13 @@ const Missions = (() => {
     BASE.push(
         { id: 'sorting_fast', cat: 'minigames', description: 'Finish "Creature Sorting" in under 40 seconds', type: 'arcade_time', game: 'sorting', seconds: 39, reward: r(3, 2) },
         { id: 'puzzle_fast',  cat: 'minigames', description: 'Finish "Puzzle" in 3 minutes or less', type: 'arcade_time', game: 'puzzle', seconds: 180, reward: r(3, 2) },
-        { id: 'tetris_20',    cat: 'minigames', description: 'Score 20 or more in "Tetris"', type: 'arcade_score', game: 'tetris', target: 20, reward: r(3, 2) },
+        // The id is from before the top band moved to 25.
+        { id: 'tetris_20',    cat: 'minigames', description: 'Score 25 or more in "Tetris"', type: 'arcade_score', game: 'tetris', target: 25, reward: r(3, 2) },
         { id: 'tetris_40',    cat: 'minigames', description: 'Score 40 or more in "Tetris"', type: 'arcade_score', game: 'tetris', target: 40, reward: r(5, 3) },
         // The id is from before the bands were lowered (the target was 6,000).
         { id: 'candy_6000',   cat: 'minigames', description: 'Score 4,000 or more in "Candy Crush"', type: 'arcade_score', game: 'candy', target: 4000, reward: r(3, 2) },
-        { id: 'snake_18',     cat: 'minigames', description: 'Reach a length of 18 or more in "Snake"', type: 'arcade_score', game: 'snake', target: 18, reward: r(3, 2) }
+        // The id is from before the top band moved to 22.
+        { id: 'snake_18',     cat: 'minigames', description: 'Reach a length of 22 or more in "Snake"', type: 'arcade_score', game: 'snake', target: 22, reward: r(3, 2) }
     );
 
     // ---- New: per-set missions, generated from the set registry ----

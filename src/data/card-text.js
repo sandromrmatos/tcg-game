@@ -702,7 +702,7 @@ const CARD_TEXT = {
         "move2": "If this creature has an accessory attached, this move does 30 extra damage."
     },
     "Crystal Canopy_59.png": {
-        "ability": "If this creature has an accessory attached, its attacks deal 20 more damage."
+        "ability": "If this creature has an accessory attached, its attacks deal 20 more damage. If it doesn't, they deal 20 less damage."
     },
     "Crystal Canopy_60.png": {
         "move1": "Flip a coin. If heads, prevent all damage done to this creature during your opponent's next turn.",
@@ -783,11 +783,11 @@ const CARD_TEXT = {
         "ability": "When an attack damages this creature, the attacker is affected by Hex."
     },
     "Crystal Canopy_87.png": {
-        "move1": "Flip a coin for each card in your hand. This move does 30 damage for each heads.",
+        "move1": "Flip a coin for each card in your hand. This move does 20 extra damage for each heads.",
         "ability": "If you have Chargorb Rusty in play, this creature's attacks deal 20 extra damage."
     },
     "Crystal Canopy_88.png": {
-        "move1": "Flip a coin for each card in your hand. This move does 30 damage for each heads.",
+        "move1": "Flip a coin for each card in your hand. This move does 20 extra damage for each heads.",
         "ability": "If you have Chargorb Electro in play, this creature takes 10 less damage from attacks."
     },
     "Crystal Canopy_89.png": {

@@ -44,15 +44,15 @@ Object.assign(Hub, {
             about: 'Rebuild a full-art card from 49 pieces. The faster you finish, the bigger the reward.',
             rules: 'Tap a piece, then the spot where it belongs. Finish in 3:00 for 5 credits and a gem, 5:00 for 3 credits and maybe a gem, 8:00 for 2 credits, or slower for 1.' },
         tetris: { icon: '🧱', name: 'Tetris', page: 'tetris',
-            about: 'Hard mode: clear lines as the blocks speed up. 20 lines or more guarantees a gem.',
-            rules: 'Each cleared line is 1 point. 20+ points: 5 credits and a gem. 10+: 3 credits and maybe a gem. 5+: 2 credits. Less: 1 credit.' },
+            about: 'Hard mode: clear lines as the blocks speed up. 25 lines or more guarantees a gem.',
+            rules: 'Each cleared line is 1 point. 25+ points: 5 credits and a gem. 13+: 3 credits and maybe a gem. 6+: 2 credits. Less: 1 credit.' },
         // Crystal Canopy
         candy: { icon: '🍬', name: 'Candy Crush', page: 'candy', exactSunday: true,
             about: 'Level 3: swap candies to match 3 or more in 3 minutes, around blocked cells and cracked rocks.',
             rules: 'Tap a candy, then a neighbour to swap them. 4,000+ points: 5 credits and a 50% chance of a gem (a sure gem on Sundays). 3,000+: 3 credits. 2,500+: 2 credits. Less: 1 credit.' },
         snake: { icon: '🐍', name: 'Snake', page: 'snake', exactSunday: true,
             about: 'The small board: eat to grow, and don\'t bite yourself. The edges wrap around.',
-            rules: 'Swipe or use the arrows. Length 18+: 5 credits and a 50% chance of a gem (a sure gem on Sundays). 15-17: 3 credits. 10-14: 2 credits. Less: 1 credit.' }
+            rules: 'Swipe or use the arrows. Length 22+: 5 credits and a 50% chance of a gem (a sure gem on Sundays). 18-21: 3 credits. 12-17: 2 credits. Less: 1 credit.' }
     },
 
     arcadeListEntries() {
@@ -92,7 +92,7 @@ Object.assign(Hub, {
             host.appendChild(this.notice(
                 st.busyElsewhere ? '⏳ You have another mini-game in progress. Finish it first.'
                     : st.alreadyToday ? '🕐 You already played today. Come back tomorrow!'
-                    : `⚠️ You have ${st.credits}/${MAX_CREDITS} credits. You need ${MINIGAME_MAX_CREDITS} or fewer to play, since you could win up to 5 more (max is ${MAX_CREDITS}).`,
+                    : `⚠️ You have ${st.credits}/${MAX_CREDITS} credits. You need ${minigameMaxCredits()} or fewer to play, since you could win up to ${5 + christmasBonus()} more (max is ${MAX_CREDITS}).`,
                 'warn'));
             return false;
         }
