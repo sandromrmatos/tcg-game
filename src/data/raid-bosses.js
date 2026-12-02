@@ -251,7 +251,7 @@ if (typeof window !== 'undefined') {
         const src = decodeURIComponent(img.getAttribute('src') || '');
         if (!src.startsWith('cards/')) return;
         img.dataset.cardFallback = '1';
-        img.src = placeholderCardImage(src.slice('cards/'.length));
+        img.src = placeholderCardImage(cardIdFromImageFile(src.slice('cards/'.length)));
     }, true);
 }
 

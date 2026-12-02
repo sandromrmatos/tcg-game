@@ -61,9 +61,30 @@ function regularSets() {
 // Folder holding every card image, keyed by the card id (which is a filename).
 const CARDS_IMAGE_DIR = 'cards/';
 
+// Image files named differently from their card id. The ids stay as they are
+// (they are in players' saves); only the file looked up changes:
+//   Triumphant Echoes: the art tool numbers the set 001-106, three digits.
+//   The fourth and fifth Mythicals were uploaded as Mythicals_4 / _5.
+const CARD_IMAGE_FILES = { 'mythical_04.png': 'Mythicals_4.png', 'mythical_05.png': 'Mythicals_5.png' };
+
+/** The image file name for a card id. */
+function cardImageFile(cardId) {
+    if (CARD_IMAGE_FILES[cardId]) return CARD_IMAGE_FILES[cardId];
+    const te = /^Triumphant Echoes_(\d+)\.png$/.exec(cardId);
+    return te ? `Triumphant Echoes_${te[1].padStart(3, '0')}.png` : cardId;
+}
+
+/** The card id for an image file name (the reverse of cardImageFile). */
+function cardIdFromImageFile(file) {
+    const named = Object.keys(CARD_IMAGE_FILES).find(id => CARD_IMAGE_FILES[id] === file);
+    if (named) return named;
+    const te = /^Triumphant Echoes_(\d+)\.png$/.exec(file);
+    return te ? `Triumphant Echoes_${String(Number(te[1])).padStart(2, '0')}.png` : file;
+}
+
 /** The single place card image URLs are built. */
 function cardImage(cardId) {
-    return CARDS_IMAGE_DIR + cardId;
+    return CARDS_IMAGE_DIR + cardImageFile(cardId);
 }
 
 /** Returns the set descriptor a card id belongs to, or null. */
