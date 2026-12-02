@@ -142,6 +142,13 @@ const Validate = {
                 this.error(`Accessory "${card.name}" (${card.id}) has no creature type to attach to.`);
             }
         }
+        // Arenas (Triumphant Echoes): a registered rule.
+        for (const card of cardDatabase) {
+            if (!isArena(card)) continue;
+            if (!card.arenaEffect || typeof ArenaRegistry === 'undefined' || !ArenaRegistry.has(card.arenaEffect)) {
+                this.error(`Arena "${card.name}" (${card.id}) uses "${card.arenaEffect}", which is not registered in core/victory.js.`);
+            }
+        }
         for (const card of cardDatabase) {
             if (!isItem(card)) {
                 if (card.itemEffect) {

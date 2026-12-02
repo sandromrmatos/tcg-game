@@ -100,7 +100,7 @@ const Missions = (() => {
         { id: 'cc_rust_hex', cat: 'sets', description: 'Collect every Crystal Canopy creature whose moves or ability cause Rust or Hex',
           type: 'own_cards', cards: [3, 6, 7, 9, 10, 13, 17, 19, 23, 36].map(cc), reward: r(5, 3) }
     );
-    for (const [key, name] of [['sorting', 'Creature Sorting'], ['puzzle', 'Puzzle'], ['tetris', 'Tetris'], ['candy', 'Candy Crush'], ['snake', 'Snake']]) {
+    for (const [key, name] of [['sorting', 'Creature Sorting'], ['puzzle', 'Puzzle'], ['tetris', 'Tetris'], ['candy', 'Candy Crush'], ['snake', 'Snake'], ['dots', 'Two Dots']]) {
         BASE.push(
             { id: `${key}_once`,    cat: 'minigames', description: `Play "${name}" one time`, type: 'arcade_days', game: key, target: 1, reward: r(2, 0) },
             { id: `${key}_days_5`,  cat: 'minigames', description: `Play "${name}" on 5 different days`,  type: 'arcade_days', game: key, target: 5,  reward: r(2, 1) },
@@ -117,7 +117,8 @@ const Missions = (() => {
         // The id is from before the bands were lowered (the target was 6,000).
         { id: 'candy_6000',   cat: 'minigames', description: 'Score 4,000 or more in "Candy Crush"', type: 'arcade_score', game: 'candy', target: 4000, reward: r(3, 2) },
         // The id is from before the top band moved to 22.
-        { id: 'snake_18',     cat: 'minigames', description: 'Reach a length of 22 or more in "Snake"', type: 'arcade_score', game: 'snake', target: 22, reward: r(3, 2) }
+        { id: 'snake_18',     cat: 'minigames', description: 'Reach a length of 22 or more in "Snake"', type: 'arcade_score', game: 'snake', target: 22, reward: r(3, 2) },
+        { id: 'dots_210',     cat: 'minigames', description: 'Score 210 or more in "Two Dots"', type: 'arcade_score', game: 'dots', target: 210, reward: r(3, 2) }
     );
 
     // ---- New: per-set missions, generated from the set registry ----

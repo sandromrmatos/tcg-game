@@ -34,6 +34,12 @@ const cardSets = [
         prefix: 'Crystal Canopy_',
         accent: '#5fe0b0'
     },
+    {
+        id: 'TE',
+        name: 'Triumphant Echoes',
+        prefix: 'Triumphant Echoes_',
+        accent: '#ffcf5a'
+    },
     // Not a set you collect through draws or the Store: Mythical cards (rarity
     // 5) only come from the Mythical raids (raids.js), one copy each. `special`
     // sets are always open for decks, and stay out of drawing, buying, set

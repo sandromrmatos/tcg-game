@@ -114,7 +114,18 @@ const RAID_STRONG_CARDS = {
     'Crystal Canopy_64.png': 53,       // Lavarocko → Ignistone → Ashquake
     'Crystal Canopy_58.png': 53,       // Breezeba → Twistulip
     'Crystal Canopy_52.png': 53,       // Folivern → Brambleon → Sylgroth
-    'Crystal Canopy_47.png': 52        // Coralith → Fizzelle
+    'Crystal Canopy_47.png': 52,       // Coralith → Fizzelle
+    // Triumphant Echoes: raid-style decks around each line against the AI decks
+    // (40 games each), scaled to the lines above (Terruffian 70% = 57)
+    'Triumphant Echoes_26.png': 56,    // Franshimo → Chouraxo
+    'Triumphant Echoes_41.png': 55,    // Emberique → Ignifae
+    'Triumphant Echoes_20.png': 54,    // Meluffin → Harmonimp
+    'Triumphant Echoes_52.png': 54,    // Girro → Frogruff
+    'Triumphant Echoes_15.png': 54,    // Dribbiant → Tiegrance → Executherm
+    'Triumphant Echoes_59.png': 54,    // Toxplume → Venecrowne
+    'Triumphant Echoes_43.png': 53,    // Ruspo → Glazipear
+    'Triumphant Echoes_39.png': 52,    // Drakipom → Pitayern
+    'Triumphant Echoes_63.png': 52     // Cragglim → Crystlpebble → Craggleam
 };
 
 /**
@@ -153,7 +164,9 @@ const RAID_CORE_ITEMS = [
 const MYTHICAL_BOSSES = [
     { id: 'astralyon',  cardId: 'mythical_01.png', mythical: true, afterSet: 'EA' },
     { id: 'chromarion', cardId: 'mythical_02.png', mythical: true, afterSet: 'GA' },
-    { id: 'aetherave',  cardId: 'mythical_03.png', mythical: true, afterSet: 'TR' }
+    { id: 'aetherave',  cardId: 'mythical_03.png', mythical: true, afterSet: 'TR' },
+    { id: 'shardaroo',  cardId: 'mythical_04.png', mythical: true, afterSet: 'CC' },
+    { id: 'listonog',    cardId: 'mythical_05.png', mythical: true, afterSet: 'TE' }
 ];
 
 /** Every raid boss: the full-art ones, then the Mythical ones. */
@@ -195,6 +208,8 @@ if (typeof window !== 'undefined') {
         const src = decodeURIComponent(img.getAttribute('src') || '');
         if (!src.startsWith(SHINY_DIR)) return;
         img.dataset.shinyFallback = '1';
+        // This error is handled: the missing-card placeholder mustn't see it too.
+        e.stopImmediatePropagation();
         img.src = cardImage(src.slice(SHINY_DIR.length));
     }, true);
 }
@@ -210,6 +225,34 @@ function hasShiny(cardId) {
 
 function shinyImage(cardId) {
     return SHINY_DIR + cardId;
+}
+
+/**
+ * A card image that isn't uploaded yet (a new set's PNGs come later) shows a
+ * simple placeholder with the card's name, type and stage instead of a broken
+ * picture.
+ */
+function placeholderCardImage(cardId) {
+    const card = typeof getCardData === 'function' ? getCardData(cardId) : null;
+    const esc = t => String(t || '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    const colour = { Mystic: '#800080', Wind: '#4aa8e0', Celestial: '#3fae6a', Mechanic: '#dc9056', Neutral: '#808080',
+        Item: '#333', Accessory: '#b5a642', Arena: '#422d7d' }[card ? card.type : ''] || '#444';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="420" viewBox="0 0 300 420">` +
+        `<rect width="300" height="420" rx="18" fill="${colour}"/><rect x="12" y="12" width="276" height="396" rx="12" fill="#14102a"/>` +
+        `<text x="150" y="190" fill="#fff" font-family="sans-serif" font-size="26" font-weight="700" text-anchor="middle">${esc(card ? card.name : cardId)}</text>` +
+        `<text x="150" y="228" fill="#cfc6ff" font-family="sans-serif" font-size="18" text-anchor="middle">${esc(card ? `${card.stage} · ${card.type}` : '')}</text>` +
+        `<text x="150" y="380" fill="#8a82b0" font-family="sans-serif" font-size="14" text-anchor="middle">art coming soon</text></svg>`;
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+if (typeof window !== 'undefined') {
+    window.addEventListener('error', e => {
+        const img = e.target;
+        if (!img || img.tagName !== 'IMG' || img.dataset.cardFallback) return;
+        const src = decodeURIComponent(img.getAttribute('src') || '');
+        if (!src.startsWith('cards/')) return;
+        img.dataset.cardFallback = '1';
+        img.src = placeholderCardImage(src.slice('cards/'.length));
+    }, true);
 }
 
 /**

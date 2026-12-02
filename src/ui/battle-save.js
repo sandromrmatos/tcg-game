@@ -85,7 +85,7 @@ const BattleSave = {
             return d ? JSON.parse(JSON.stringify(d)) : null;
         };
         const state = {};
-        for (const key of ['player', 'opponent', 'currentTurn', 'firstTurnSide', 'turnNumber', 'phase', 'setupReady', 'track']) {
+        for (const key of ['player', 'opponent', 'currentTurn', 'firstTurnSide', 'turnNumber', 'phase', 'setupReady', 'track', 'arena']) {
             state[key] = enc(gameState[key]);
         }
         return {

@@ -39,6 +39,8 @@ function createSide() {
         itemUsedThisTurn: false,
         // One accessory per turn, separate from the item limit.
         accessoryUsedThisTurn: false,
+        // One Arena per turn (Triumphant Echoes).
+        arenaPlayedThisTurn: false,
         // Evolutions this side made this game (Glidroot's Canopy Drift), and
         // its last attack (Snickurl's Reverie Talon).
         evolutionsMade: 0,
@@ -107,6 +109,19 @@ function createSideFlags() {
         guardianUntil: null,
         usedItemOnTurn: null,       // turn number, read by Energy Siphon
         evolvedOnTurn: null,        // turn number, read by Thunder Rush
+        // --- Triumphant Echoes (victory.js) ---------------------------------
+        evolvedPeerOnTurn: null,    // a Victory Peer evolved on this turn (Punk Sprout)
+        luckyCharmTurn: null,       // Lucky Charm already used on this turn
+        peerFlipActive: false,      // a Victory Peer's attack or ability is flipping coins
+        galeTails: false,           // Gale Laurel: this attack's first coin lands on tails
+        // Triumphant Echoes promos
+        cantAttachEnergyUntil: null, // Doom Toll: this side can't attach its turn energy
+        handLockedUntil: null,      // Gridlock: this side can't play cards from its hand
+        forcedEnergySource: null,   // the card that forced forcedEnergyType (for the message)
+        rallyHornTurn: null,        // Rally Horn: Victory Peers' attacks cost one less Neutral this turn
+        extraAttacks: 0,            // Salt Squall: attacks left after this one, this turn
+        extraAttacksTurn: null,
+        extraAttacksId: null,       // evolutionId of the creature that may attack again
         fluxCheckDone: false,
         fluxCheckPassed: false
     };
@@ -138,6 +153,7 @@ function createCreatureFlags() {
         flickerUntil: null,         // Forest Flicker: no damage from Celestial / Mystic creatures
         abilityLockUntil: null,     // Ability Lock: its ability doesn't work
         bigMoveGuardUntil: null,    // Chestnut Crush: moves costing 3+ energy deal it 0
+        nibbleGuardDone: false,     // Chippa: Nibble Guard's first-attack protection was used
 
         // --- Set during an attack, consumed by the damage pipeline ---------
         hallucinationFlip: null
@@ -315,7 +331,9 @@ const gameState = {
     // What each side did this match, for the per-card achievements.
     track: createMatchTrack(),
     busy: false,                // true while a resolution pipeline is running
-    attackingSide: null         // set while an attack resolves (Mind Trap)
+    attackingSide: null,        // set while an attack resolves (Mind Trap)
+    // The Arena in play, shared by both players: { card, side (its owner) } or null.
+    arena: null
 };
 
 const turnTracker = {
@@ -339,6 +357,7 @@ function resetGameState() {
     gameState.track = createMatchTrack();
     gameState.busy = false;
     gameState.attackingSide = null;
+    gameState.arena = null;
     turnTracker.clear();
 }
 

@@ -146,7 +146,14 @@ const AbilityRegistry = {
         card.abilityUsedThisTurn = true;
         Render.all();
 
-        await def.use(ctx);
+        // Lucky Charm (victory.js): coins a Victory Peer's ability flips.
+        const flags = gameState[side].flags;
+        flags.peerFlipActive = isVictoryPeer(card);
+        try {
+            await def.use(ctx);
+        } finally {
+            flags.peerFlipActive = false;
+        }
         Render.all();
         return true;
     },
@@ -1024,6 +1031,27 @@ AbilityRegistry.register('silentAura', passiveAbility(
 // Chromarion (util.js retreatCost).
 AbilityRegistry.register('staticHold', passiveAbility(
     "While this creature is active, your opponent's retreats cost 2 more energy."));
+// Listonog (util.js effectiveCost).
+AbilityRegistry.register('heavyToll', passiveAbility(
+    "While this creature is active, your opponent's attacks cost one more Neutral energy."));
+
+// Shardaroo — "Once per turn, while active, you may attach a Wind energy to one of your benched creatures that has damage."
+AbilityRegistry.register('prismRelay', {
+    requires(ctx) {
+        if (!benchCreatures(ctx.side).some(c => c.damage > 0)) return { ok: false, reason: 'None of your benched creatures has damage.' };
+        return { ok: true };
+    },
+    async use(ctx) {
+        const pick = await ctx.chooseMyCreature({
+            title: 'Prism Relay: attach a Wind energy to which damaged benched creature?',
+            filter: c => c.location === 'bench' && c.card.damage > 0,
+            cancellable: ctx.side === 'player',
+            aiPick: cands => bestEnergyTarget(cands, 'Wind')
+        });
+        if (!pick) return;
+        await ctx.energy(pick.card, 1, ctx.side, 'Wind');
+    }
+});
 
 /**
  * Aetherave's Psych On: the opposing creatures' abilities it could use now, as

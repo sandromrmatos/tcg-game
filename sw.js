@@ -66,6 +66,7 @@ const CORE = [
     'src/core/effects.js',
     'src/core/abilities.js',
     'src/core/items.js',
+    'src/core/victory.js',
     'src/core/actions.js',
     'src/core/knockout.js',
     'src/core/turn.js',

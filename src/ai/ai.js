@@ -56,6 +56,9 @@ async function runAiTurn(side = 'opponent') {
         await aiPlayAccessory(side);
         assertRunning();
 
+        await aiPlayArena(side);
+        assertRunning();
+
         await aiAttachEnergy(side);
         assertRunning();
 
@@ -139,6 +142,14 @@ async function aiPlayAccessory(side) {
     await Log.aiPause(side, 0.5);
 }
 
+/** An Arena (Triumphant Echoes), when its rule favours this side. */
+async function aiPlayArena(side) {
+    const card = gameState[side].hand.find(c => isArena(c.data) && ArenaRegistry.aiWants(c, side));
+    if (!card) return;
+    await ArenaRegistry.play(card, side);
+    await Log.aiPause(side, 0.5);
+}
+
 /** Neutral Elixir: pull a creature about to be knocked out back to the hand. */
 async function aiUseElixirs(side) {
     for (const card of creaturesInPlay(side)) {
@@ -167,6 +178,7 @@ function aiBenchLimit(side) {
 
 async function aiPlayCreatures(side) {
     const s = gameState[side];
+    if (handLocked(side)) return;   // Gridlock
 
     for (;;) {
         const slot = s.bench.findIndex(c => !c);
@@ -457,6 +469,19 @@ function estimateMoveTacticalValue(move, side) {
         case 'hardTackle': return 25;
         case 'violentSting': return -Math.min(20, remainingHp(attacker)) * 0.35;
         case 'mindDust': return gameState[foeOf(side)].hand.length ? 6 : 0;
+        // Shardaroo: 30 to each full-HP benched creature of its own.
+        case 'shatterStorm': return -6 * ownBench.filter(c => c.damage === 0).length;
+        // Triumphant Echoes promos
+        case 'gallowsDirge': return statusValue('hallucination', 18);
+        case 'doomToll': return 4;
+        case 'pipeToot': return gameState[side].deck.length ? 6 : 0;
+        case 'soundSearch': return typeof peerAccessoriesInDeck === 'function' && peerAccessoriesInDeck(side).length ? 8 : 0;
+        case 'hopBack': return ownBench.length ? 3 : 0;
+        case 'nibbleGuard': return attacker.flags.nibbleGuardDone ? 0 : 15;
+        case 'omniBurst': return foeBench.length ? 5 * benchedPeers(side).length : 0;
+        case 'grooveRescue': return 3;
+        case 'bloomRevival': return attacker.damage >= 30 && peersInDiscard(side) ? 8 : 0;
+        case 'gridlock': return typeof peerHpLeft === 'function' && peerHpLeft(side) > 250 ? 25 : 0;
         default: return 0;
     }
 }

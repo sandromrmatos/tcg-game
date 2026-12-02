@@ -82,6 +82,43 @@ const Render = {
                 if (slot) fillSlot(slot, card, side, 'bench', index);
             });
         }
+        this.arena();
+    },
+
+    /** The shared Arena slot between the two boards (Triumphant Echoes). */
+    arena() {
+        const slot = document.getElementById('arena-slot');
+        if (!slot) return;
+        const a = gameState.arena;
+        slot.innerHTML = '';
+        slot.classList.toggle('arena-on', !!a);
+        if (!a) {
+            slot.title = 'No Arena in play';
+            return;
+        }
+        const img = document.createElement('img');
+        img.className = 'arena-art';
+        img.src = cardImage(a.card.id);
+        img.alt = a.card.data.name;
+        slot.appendChild(img);
+        const label = document.createElement('div');
+        label.className = 'arena-label';
+        const owner = a.side === 'player' ? 'Yours' : (SideNames.opponent ? `${SideNames.opponent}'s` : "The AI's");
+        label.innerHTML = '';
+        const name = document.createElement('b');
+        name.textContent = `🏟️ ${a.card.data.name}`;
+        const rule = document.createElement('span');
+        rule.textContent = `${cardText(a.card.id, 'arena')} (${owner})`;
+        label.appendChild(name);
+        label.appendChild(rule);
+        slot.appendChild(label);
+        slot.title = `${a.card.data.name}: ${cardText(a.card.id, 'arena')}`;
+        CardZoom.bind(img, a.card.id);
+        // Tap the text for the whole rule (it's cut short on small screens).
+        label.onclick = () => {
+            if (typeof Hub !== 'undefined' && Hub.alert) Hub.alert(`🏟️ ${a.card.data.name}`, `${cardText(a.card.id, 'arena')} Played by ${owner === 'Yours' ? 'you' : owner.replace(/'s$/, '')}.`);
+        };
+        label.style.cursor = 'pointer';
     },
 
     // -----------------------------------------------------------------------
@@ -444,7 +481,11 @@ function handCardPlayability(card) {
     if (isAccessory(card.data)) {
         return AccessoryRegistry.canUse(card, 'player');
     }
+    if (isArena(card.data)) {
+        return ArenaRegistry.canPlay(card, 'player');
+    }
     if (card.data.stage === 'Stage 1') {
+        if (handLocked('player')) return { ok: false, reason: HAND_LOCK_REASON };
         if (emptyBenchSlots('player').length === 0) {
             return { ok: false, reason: 'Bench is full' };
         }
@@ -719,6 +760,21 @@ function sideChips(side) {
     }
     if (Timing.active(f.cantUseAccessoriesUntil)) {
         chips.push({ icon: '🧊', label: `No accessories: ${side === 'player' ? 'you' : subject(side)} can't attach accessory cards. ${turnsLeft(f.cantUseAccessoriesUntil, side)}`, kind: 'bad' });
+    }
+    if (Timing.active(f.cantAttachEnergyUntil)) {
+        chips.push({ icon: '🔔', label: `Doom Toll: ${side === 'player' ? 'you' : subject(side)} can't attach energy. ${turnsLeft(f.cantAttachEnergyUntil, side)}`, kind: 'bad' });
+    }
+    if (Timing.active(f.handLockedUntil)) {
+        chips.push({ icon: '⚙️', label: `Gridlock: ${side === 'player' ? 'you' : subject(side)} can't play cards from the hand (items, accessories, Arenas, creatures, evolutions). ${turnsLeft(f.handLockedUntil, side)}`, kind: 'bad' });
+    }
+    if (f.forcedEnergyType && Timing.active(f.forcedEnergyUntil)) {
+        chips.push({ icon: ENERGY_ICONS[f.forcedEnergyType] || '⚡', label: `${f.forcedEnergySource || 'Starfall Strike'}: ${possessive(side).toLowerCase()} next energy is ${f.forcedEnergyType}.`, kind: 'bad' });
+    }
+    if (f.rallyHornTurn === gameState.turnNumber && gameState.currentTurn === side) {
+        chips.push({ icon: '📯', label: "Rally Horn: this turn, Victory Peers' attacks cost one less Neutral energy.", kind: 'good' });
+    }
+    if (f.extraAttacks > 0 && f.extraAttacksTurn === gameState.turnNumber) {
+        chips.push({ icon: '🧂', label: `Salt Squall: ${f.extraAttacks} more attack${f.extraAttacks === 1 ? '' : 's'} after the next one this turn.`, kind: 'good' });
     }
     if (f.abilitiesBlockedTurn !== null && f.abilitiesBlockedTurn >= gameState.turnNumber) {
         chips.push({ icon: '🔇', label: `Memento Echo: none of ${who} abilities work, always-on ones included, ` +

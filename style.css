@@ -1653,3 +1653,19 @@ img.zoomable { pointer-events: auto; }
 .multi-filter-opt-on { color: #fff; border-color: var(--violet); background: color-mix(in srgb, var(--violet) 28%, transparent); }
 .multi-filter-note { font-size: 11px; color: var(--text-faint); padding: 2px 4px 0; }
 #builder-filters-clear[hidden] { display: none; }
+
+/* Triumphant Echoes: the shared Arena slot sits on the line between the two boards. */
+.field-divider { position: relative; }
+.arena-slot { display: none; }
+.arena-slot.arena-on {
+    display: flex; align-items: center; gap: 8px;
+    /* Beside the active creatures, not over them. */
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%); z-index: 4;
+    padding: 4px 8px 4px 4px; max-width: min(260px, calc(50vw - 70px));
+    border-radius: 10px; border: 1px solid #8f7bd6;
+    background: linear-gradient(160deg, #422d7d, #24184a); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+.arena-art { width: 34px; border-radius: 5px; flex-shrink: 0; cursor: zoom-in; }
+.arena-label { display: flex; flex-direction: column; min-width: 0; font-size: 11px; line-height: 1.25; color: #e4dcff; }
+.arena-label b { font-size: 12px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.arena-label span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }

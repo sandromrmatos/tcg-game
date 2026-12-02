@@ -99,6 +99,8 @@ const ItemRegistry = {
             }
         }
 
+        // Lucky Rind (victory.js) asks afterwards whether the item healed a Victory Peer.
+        const peerDamage = new Map(creaturesInPlay(side).filter(isVictoryPeer).map(c => [c, c.damage]));
         const result = await def.use(ctx);
         if (result === false) {
             // The player backed out; nothing is spent.
@@ -115,6 +117,7 @@ const ItemRegistry = {
         trackPlayed(side, card.id);
 
         Render.all();
+        if (typeof luckyRindAfterItem === 'function') await luckyRindAfterItem(card, side, peerDamage);
 
         // Energy Siphon (always on): each opposing Lumbertail gets 1 energy
         // whenever this side uses an item.
@@ -450,6 +453,7 @@ const AccessoryRegistry = {
         if (gameState.phase !== 'playing') return { ok: false, reason: 'Not in play.' };
         if (gameState.currentTurn !== side) return { ok: false, reason: 'Not your turn.' };
         if (s.hasAttacked) return { ok: false, reason: 'You have already attacked this turn.' };
+        if (handLocked(side)) return { ok: false, reason: HAND_LOCK_REASON };
         if (s.accessoryUsedThisTurn) return { ok: false, reason: 'Only one accessory card per turn.' };
         if (Timing.active(s.flags.cantUseAccessoriesUntil)) {
             return { ok: false, reason: "You can't use accessory cards this turn." };
@@ -536,13 +540,16 @@ const AccessoryRegistry = {
 /** Does accessory card data `acc` fit this creature (by its current type)? */
 function accessoryFits(acc, creature) {
     if (!acc || !creature || !isCreature(creature.data)) return false;
+    // Triumphant Echoes accessories only fit Victory Peers (victory.js).
+    if (typeof peerAccessoryFits === 'function' && !peerAccessoryFits(acc, creature)) return false;
     // Crystal Canopy's Evo Guard and Core Stabilizer fit any creature.
     return acc.accessoryType === 'Any' || getCardType(creature.data) === acc.accessoryType;
 }
 
 /** "Mystic creature" / "creature" for messages. */
 function accessoryTargetLabel(acc) {
-    return acc && acc.accessoryType !== 'Any' ? `${acc.accessoryType} creature` : 'creature';
+    const what = acc && acc.victoryPeerOnly ? 'Victory Peer' : 'creature';
+    return acc && acc.accessoryType !== 'Any' ? `${acc.accessoryType} ${what}` : what;
 }
 
 /** The creature wears an accessory with this effect id. */
@@ -603,7 +610,10 @@ function aiAccessoryTarget(acc, candidates) {
         if (acc.accessoryEffect === 'mysticAmulet') s += movesOf(c.data).some(m => canPayMove(c, m)) ? 30 : 0;
         // Crystal Canopy
         if (acc.accessoryEffect === 'evoGuard') s += c.data.stage === 'Stage 1' && !(c.data.nextStageIds || []).length ? 40 : -80;
-        if (acc.accessoryEffect === 'coreStabilizer') s += movesOf(c.data).some(m => m.cost.length >= 3 && m.cost.includes('N')) ? 50 : -60;
+        // It costs 10 HP every turn, so it goes on a sturdy creature with a big move.
+        if (acc.accessoryEffect === 'coreStabilizer') s += movesOf(c.data).some(m => m.cost.length >= 3 && m.cost.includes('N')) ? 50 - (remainingHp(c) < 60 ? 60 : 0) : -60;
+        if (acc.accessoryEffect === 'calmSash') s += entry.location === 'active' ? 30 : 0;
+        if (acc.accessoryEffect === 'bloomLocket') s += c.damage > 0 ? 20 : 0;
         if (acc.accessoryEffect === 'starMantle') s += c.energy * 10;
         if (acc.accessoryEffect === 'stormPendant') s += movesOf(c.data).some(m => m.effect) ? 30 : -20;
         // Anything that boosts or reads an accessory likes having one.
@@ -700,7 +710,8 @@ function aiWantsElixir(card, side) {
 AccessoryRegistry.register('evoGuard', { hpBonus: card => (card.data.stage === 'Stage 1' ? 20 : 0) });
 
 // "Attach to any creature. Its moves that cost 3 or more energy need one less
-// Neutral energy." (util.js effectiveCost)
+// Neutral energy. At the end of each turn, it takes 10 damage."
+// (util.js effectiveCost; the damage in turn.js endTurn, both players' turns)
 AccessoryRegistry.register('coreStabilizer', {});
 
 // "Attach to a Mystic creature. If this creature is knocked out, draw 2 cards." (knockout.js)

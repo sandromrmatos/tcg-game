@@ -221,8 +221,19 @@ function isAccessory(cardData) {
     return !!cardData && cardData.stage === 'Accessory';
 }
 
+/** Arena cards (Triumphant Echoes onwards): one shared slot, its rule applies to both players. */
+function isArena(cardData) {
+    return !!cardData && cardData.stage === 'Arena';
+}
+
 function isCreature(cardData) {
-    return !!cardData && cardData.stage !== 'Item' && cardData.stage !== 'Accessory';
+    return !!cardData && cardData.stage !== 'Item' && cardData.stage !== 'Accessory' && cardData.stage !== 'Arena';
+}
+
+/** Victory Peers (Triumphant Echoes): a creature tag many of the set's cards count. Takes card data or an instance. */
+function isVictoryPeer(card) {
+    const data = card && (card.data || card);
+    return !!data && isCreature(data) && !!data.victoryPeer;
 }
 
 /** Energy cost: the cost string's length is the number of energy required. */
@@ -290,11 +301,22 @@ function canPayMove(card, move) {
  * a move that costs 3 or more energy needs one Neutral (any-type) energy less.
  */
 function effectiveCost(card, move) {
-    const cost = (move && move.cost) || '';
+    let cost = (move && move.cost) || '';
+    const dropNeutral = c => { const at = c.lastIndexOf('N'); return at === -1 ? c : c.slice(0, at) + c.slice(at + 1); };
     if (cost.length >= 3 && cost.includes('N') && typeof accessoryOn === 'function' &&
         accessoryOn(card, 'coreStabilizer')) {
-        const at = cost.lastIndexOf('N');
-        return cost.slice(0, at) + cost.slice(at + 1);
+        cost = dropNeutral(cost);
+    }
+    // Rally Horn (Triumphant Echoes promo): this turn, Victory Peers' attacks
+    // cost one less Neutral. Stacks with Core Stabilizer.
+    if (cost.includes('N') && typeof rallyHornActive === 'function' && rallyHornActive(card)) {
+        cost = dropNeutral(cost);
+    }
+    // Heavy Toll (Listonog, always on while active): the other side's attacks cost one more Neutral.
+    if (cost && typeof hasAbilityAt === 'function' && typeof gameState !== 'undefined' && gameState.player) {
+        const spot = locateCard(card);
+        const foe = spot && gameState[foeOf(spot.side)];
+        if (foe && hasAbilityAt(foe.active, 'heavyToll', 'active')) cost += 'N';
     }
     return cost;
 }

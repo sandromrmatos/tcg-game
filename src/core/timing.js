@@ -142,8 +142,15 @@ function creatureCanRetreat(card, side) {
 }
 
 /** Can this side play an item this turn? */
+/** Gridlock (Tinkursuh): this side can't play any card from its hand this turn. */
+const HAND_LOCK_REASON = "You can't play cards from your hand this turn (Gridlock).";
+function handLocked(side) {
+    return !!side && !!gameState[side] && Timing.active(gameState[side].flags.handLockedUntil);
+}
+
 function sideCanUseItem(side) {
     const s = gameState[side];
+    if (handLocked(side)) return { ok: false, reason: HAND_LOCK_REASON };
     if (s.itemUsedThisTurn) {
         return { ok: false, reason: 'Only one item card per turn.' };
     }

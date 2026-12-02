@@ -95,6 +95,7 @@
         <section id="page-tetris" class="hub-page"></section>
         <section id="page-candy" class="hub-page"></section>
         <section id="page-snake" class="hub-page"></section>
+        <section id="page-dots" class="hub-page"></section>
         <section id="page-collection" class="hub-page"></section>
         <section id="page-stats" class="hub-page"></section>
         <section id="page-save" class="hub-page"></section>
@@ -165,7 +166,10 @@
                     </div>
                 </div>
 
-                <div class="field-divider"><span></span></div>
+                <div class="field-divider"><span></span>
+                    <!-- The Arena in play, shared by both players (Triumphant Echoes) -->
+                    <div id="arena-slot" class="arena-slot" aria-live="polite"></div>
+                </div>
 
                 <div class="field-side field-player">
                     <div class="active-row">
@@ -530,7 +534,7 @@
         <div class="info-accordion">
             <details open>
                 <summary>🎮 What is this game?</summary>
-                <p>Collect creature cards from four sets (Elemental Awakening, Galactic Adventures, Temporal Rift and Crystal Canopy), build
+                <p>Collect creature cards from five sets (Elemental Awakening, Galactic Adventures, Temporal Rift, Crystal Canopy and Triumphant Echoes), build
                    decks from the cards you own and battle: against the AI, raid bosses, the daily challenges, or a friend online.
                    Draw cards with credits, buy specific ones in the Store with gems, trade with friends, and earn more credits and gems from
                    wins, missions, achievements and the daily mini-games. The rarest cards, the 🌟 Mythical ones, can only be won from the Mythical raids.</p>
@@ -547,7 +551,7 @@
                     <li><strong>🐉 Raid Bosses</strong>: beat a boss deck to win the full-art version of its card. Mythical raids, opened by completing a set, award a Mythical card.</li>
                     <li><strong>🔄 Trade</strong>: swap one card for one with a friend online. Both pay 5 🪙 and 2 💜, once a day; the cards must be the same rarity, you give one you have 3+ copies of, promos only trade for promos, and nobody gets a card from a set they haven't unlocked.</li>
                     <li><strong>📅 Daily Challenges</strong>: four challenges a day (Easy, Medium, Hard, Extreme) with deck rules to follow, for credits, gems and cards.</li>
-                    <li><strong>🎮 Mini-games</strong>: Spin the Wheel, Guess the Number and Memory Game, plus Creature Sorting, Puzzle and Tetris once Temporal Rift is unlocked, and Candy Crush and Snake once Crystal Canopy is. Each is free once a day for credits and gems.</li>
+                    <li><strong>🎮 Mini-games</strong>: Spin the Wheel, Guess the Number and Memory Game, plus Creature Sorting, Puzzle and Tetris once Temporal Rift is unlocked, Candy Crush and Snake once Crystal Canopy is, and Two Dots once Triumphant Echoes is. Each is free once a day for credits and gems.</li>
                     <li><strong>📈 Collection</strong>: your progress through each set.</li>
                     <li><strong>🏆 Stats</strong>: games played, won and lost against the AI, each AI deck and raid boss, and your online games and win rate.</li>
                     <li><strong>💾 Save data</strong>: download and import backups, or move your save to another device.</li>
@@ -561,9 +565,9 @@
                     <li><strong>Setup</strong>: you start with 5 cards (always at least one Stage 1). Place a Stage 1 as your active creature, and any others on the bench, then press Ready. A coin flip decides who goes first.</li>
                     <li><strong>Going first</strong>: that player doesn't draw and can't attack on turn 1. Everything else is allowed.</li>
                     <li><strong>On your turn</strong>: draw a card, then in any order: attach <strong>1 energy</strong> to any of your creatures, play Stage 1 creatures to empty bench spots, evolve, play <strong>1 item</strong> card, attach <strong>1 accessory</strong>, use abilities, and <strong>retreat once</strong> (pay the retreat cost in energy to swap your active creature with a benched one).</li>
-                    <li><strong>Attacking</strong> uses one of the active creature's moves and ends your turn, so do everything else first. You can also end your turn without attacking.</li>
+                    <li><strong>Attacking</strong> uses one of the active creature's moves and ends your turn, so do everything else first (Saltstormi's Salt Squall can give it extra attacks). You can also end your turn without attacking.</li>
                     <li><strong>Evolving</strong>: put a Stage 2 on its Stage 1 (or a Stage 3 on its Stage 2). Not before turn 3, not on a creature played this turn, and once per creature per turn. Damage, energy and status conditions carry over; an accessory stays on if the new form is still its type.</li>
-                    <li>When your active creature is knocked out, you choose a benched creature to replace it. A knocked-out creature goes to the discard pile with its whole evolution line, energy and accessory (a Vulpetta borrowed with Vulpite just goes back, as it was never in your deck).</li>
+                    <li>When your active creature is knocked out, you choose a benched creature to replace it. A knocked-out creature goes to the discard pile with its whole evolution line, energy and accessory (a Vulpetta borrowed with Vulpite, or a Dreadpipe borrowed with Pipelo's Pipe Call, just goes back, as it was never in your deck).</li>
                     <li>Some abilities change the rules while their creature is active, for example Chromarion makes your retreats cost 2 more and Astralyon stops your creatures healing. The ✨ chip on the creature explains it.</li>
                     <li>Tap any icon on a creature or under a player's name to see what it means and how long it lasts.</li>
                 </ul>
@@ -574,10 +578,12 @@
                     <li><strong>Creatures</strong> have HP, a type, a retreat cost and one or two moves. <strong>Stage 1</strong> creatures are played directly; <strong>Stage 2</strong> evolves from a Stage 1 and <strong>Stage 3</strong> from a Stage 2.</li>
                     <li>Some creatures have an <strong>ability</strong>. Abilities you activate show a flashing rainbow border: tap the creature to use it, once per turn, before attacking. Always-on abilities work by themselves.</li>
                     <li><strong>Item</strong> cards have a one-off effect (heal, draw, boost damage...). One item per turn; it goes to the discard pile after use.</li>
-                    <li><strong>Accessory</strong> cards (Temporal Rift and Crystal Canopy) attach to one of your creatures of their type: one accessory per creature, one per turn. Crystal Canopy's Evo Guard and Core Stabilizer fit any creature. It stays until the creature is knocked out or a move removes it.</li>
+                    <li><strong>Accessory</strong> cards (Temporal Rift onwards) attach to one of your creatures of their type: one accessory per creature, one per turn. Crystal Canopy's Evo Guard and Core Stabilizer fit any creature; Triumphant Echoes' Laurels and badges only fit Victory Peers. It stays until the creature is knocked out or a move removes it.</li>
+                    <li><strong>🏟️ Arena</strong> cards (Triumphant Echoes) change the rules for <strong>both</strong> players while in play. There is one Arena slot, shown on the line between the two boards: playing an Arena puts it there and sends the one it replaces to its owner's discard pile. One Arena per turn, it doesn't use your item, and you can't play the Arena that is already in play.</li>
+                    <li><strong>🏆 Victory Peers</strong> (Triumphant Echoes) are creatures marked with the Victory Peer badge. Most cards of the set count them: Victory Peers in play, on your bench, a bench full of them (all 3 spots), in your discard pile, or the energy on them. "Benching" one means playing it from your hand to the bench (not evolving or switching). Some cards only work on Victory Peers, and a few deal no damage to them.</li>
                     <li><strong>Promo</strong> cards are special cards (mostly creatures; Vulpite is the first promo item): drawn only on Sundays, or won from Gold card achievements. <strong>Full-art</strong> cards (✦) are won from raid bosses and play exactly like the normal card.</li>
                     <li><strong>✨ Shiny</strong> cards are a sparkling version of the creatures of Elemental Awakening, Galactic Adventures and Temporal Rift (not items, accessories or promos). Switch between those sets in the Shiny shop with the ← → arrows; a set's shiny cards can be bought once the set is unlocked. Get one in the Shiny shop for 10 regular copies of that card and 🪙 5 credits; you need 12 regular copies, so you always keep 2. Cards you don't have 12 of are greyed out there, and each tile shows how many of that shiny card you own. A shiny card plays exactly like the normal one.</li>
-                    <li><strong>🌟 Mythical</strong> cards (rarity 5) are very strong creatures with an ability and two moves: Astralyon (Celestial), Chromarion (Mechanic) and Aetherave (Mystic). The only way to get one is to clear its Mythical raid, which gives you 1 copy. They can't be drawn, bought, traded or won anywhere else, and you can put your one copy in any deck.</li>
+                    <li><strong>🌟 Mythical</strong> cards (rarity 5) are very strong creatures with an ability and two moves: Astralyon (Celestial), Chromarion (Mechanic), Aetherave (Mystic), Shardaroo (Wind) and Listonog (Neutral). The only way to get one is to clear its Mythical raid, which gives you 1 copy. They can't be drawn, bought, traded or won anywhere else, and you can put your one copy in any deck.</li>
                     <li>Rarities: 🟢 Common · 🔵 Uncommon · ⭐ Rare · 💎 Epic · 🌟 Mythical.</li>
                 </ul>
             </details>
@@ -671,8 +677,8 @@
                 </ul>
                 <p><strong>🌟 Mythical raids</strong> (the last set on the Raid Bosses page, after Crystal Canopy) are the only way to get a Mythical card:</p>
                 <ul>
-                    <li><strong>Astralyon</strong> opens once you own every Elemental Awakening card (promos too) and 2 copies of every non-promo one. <strong>Chromarion</strong> needs the same for Galactic Adventures, and <strong>Aetherave</strong> for Temporal Rift.</li>
-                    <li>The boss deck has 2 copies of the Mythical card and only uses cards from the sets up to that one (Astralyon's: Elemental Awakening only; Chromarion's: Elemental Awakening and Galactic Adventures).</li>
+                    <li><strong>Astralyon</strong> opens once you own every Elemental Awakening card (promos too) and 2 copies of every non-promo one. <strong>Chromarion</strong> needs the same for Galactic Adventures, <strong>Aetherave</strong> for Temporal Rift, <strong>Shardaroo</strong> for Crystal Canopy and <strong>Listonog</strong> for Triumphant Echoes.</li>
+                    <li>The boss deck has 2 copies of the Mythical card and only uses cards from the sets up to that one (Astralyon's: Elemental Awakening only; Chromarion's: Elemental Awakening and Galactic Adventures; Listonog's: all five sets).</li>
                     <li>Tasks: win <strong>7</strong> games in a row; win with at least 14 creature cards of each type, as in other raids; and win with only 1 copy of each card, without creatures of 100 HP or more, without item cards, and with only Common and Uncommon cards.</li>
                     <li>The first clear gives you the Mythical card (1 copy, the only one you can have). After that, clears pay 1 credit a week, like other raids.</li>
                 </ul>
@@ -696,9 +702,10 @@
                     <li><strong>🗄️ Creature Sorting</strong> (Temporal Rift): move the creatures between shelves until each shelf holds 3 of the same. Under 0:40: 5 credits and a gem · 1:00: 3 credits and maybe a gem · 1:15: 2 credits · slower: 1.</li>
                     <li><strong>🧩 Puzzle</strong> (Temporal Rift): rebuild a 7×7 full-art picture. 3:00: 5 credits and a gem · 5:00: 3 credits and maybe a gem · 8:00: 2 credits · slower: 1.</li>
                     <li><strong>🧱 Tetris</strong> (Temporal Rift): each cleared line is a point. 25+: 5 credits and a gem · 13+: 3 credits and maybe a gem · 6+: 2 credits · less: 1.</li>
-                    <li><strong>🍬 Candy Crush</strong> (Crystal Canopy): level 3, 3 minutes to match candies around blocked cells and cracked rocks. 4,000+ points: 5 credits and a 50% chance of a gem · 3,000+: 3 credits · 2,500+: 2 · less: 1.</li>
+                    <li><strong>🍬 Candy Crush</strong> (Crystal Canopy): level 3, 3 minutes to match candies on a 9×9 board with blocked corners and cracked rocks. 4,000+ points: 5 credits and a 50% chance of a gem · 3,000+: 3 credits · 2,500+: 2 · less: 1.</li>
                     <li><strong>🐍 Snake</strong> (Crystal Canopy): the small board, edges wrap around. Length 22+: 5 credits and a 50% chance of a gem · 18-21: 3 credits · 12-17: 2 · less: 1.</li>
-                    <li>Tetris, Candy Crush and Snake save your score as you play: leaving the page ends the game on the score you had.</li>
+                    <li><strong>🔵 Two Dots</strong> (Triumphant Echoes): hard mode, 6×6 dots in 5 colours and 2 minutes to join same-colour neighbours (2 dots: 1 point, 3: 2, 4: 4, 5: 7, 6: 10, then +3 a dot). 210+: 5 credits and a 50% chance of a gem · 160-209: 3 credits · 130-159: 2 · less: 1.</li>
+                    <li>Tetris, Candy Crush, Snake and Two Dots save your score as you play: leaving the page ends the game on the score you had.</li>
                 </ul>
             </details>
             <details>
@@ -742,7 +749,7 @@
                     <li><strong>Spin the Wheel gem prizes are boosted</strong> (from +1/+2 up to +3/+6 gems).</li>
                     <li><strong>Guess the Number's and Memory's bonus gem is guaranteed</strong>.</li>
                     <li><strong>Creature Sorting, Puzzle and Tetris</strong> pay at least 1 gem for any finished game, and 2 for the best tier.</li>
-                    <li><strong>Candy Crush and Snake</strong>: the top tier's gem is guaranteed.</li>
+                    <li><strong>Candy Crush, Snake and Two Dots</strong>: the top tier's gem is guaranteed.</li>
                 </ul>
             </details>
         </div>
@@ -798,6 +805,7 @@
 <script src="src/core/effects.js"></script>
 <script src="src/core/abilities.js"></script>
 <script src="src/core/items.js"></script>
+<script src="src/core/victory.js"></script>
 <script src="src/core/actions.js"></script>
 <script src="src/core/knockout.js"></script>
 <script src="src/core/turn.js"></script>

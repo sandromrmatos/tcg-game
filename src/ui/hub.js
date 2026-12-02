@@ -97,6 +97,7 @@ const Hub = {
         { id: 'tetris',     label: '🧱 Tetris',           parent: 'minigames' },
         { id: 'candy',      label: '🍬 Candy Crush',      parent: 'minigames' },
         { id: 'snake',      label: '🐍 Snake',            parent: 'minigames' },
+        { id: 'dots',       label: '🔵 Two Dots',         parent: 'minigames' },
         { id: 'collection', label: '📈 Collection' },
         { id: 'stats',      label: '🏆 Stats' },
         { id: 'save',       label: '💾 Save data' }
@@ -176,7 +177,7 @@ const Hub = {
         if (today !== this._today) {
             this._today = today;
             if (Profile.markLoginDay()) changed = true;
-            if (!['draw', 'guess', 'memory', 'sorting', 'puzzle', 'tetris', 'candy', 'snake'].includes(this.page)) this.renderPage();
+            if (!['draw', 'guess', 'memory', 'sorting', 'puzzle', 'tetris', 'candy', 'snake', 'dots'].includes(this.page)) this.renderPage();
         }
         if (changed) Profile.touch('regen');
         else this.renderHeader();
@@ -249,7 +250,8 @@ const Hub = {
             title: `🎉 ${set.name} unlocked!`,
             message: `You collected ${Profile.unlockText(set.id)}, so ${set.name} cards can now be drawn, bought and used in decks.` +
                 (set.id === ARCADE_SET ? ' Three new mini-games are open too: Creature Sorting, Puzzle and Tetris.' : '') +
-                (set.id === 'CC' ? ' Two new mini-games are open too: Candy Crush and Snake.' : ''),
+                (set.id === 'CC' ? ' Two new mini-games are open too: Candy Crush and Snake.' : '') +
+                (set.id === 'TE' ? ' It brings the Victory Peers and a new kind of card: Arenas, which change the rules for both players.' : ''),
             buttons: [{ label: 'Awesome!', value: true, kind: 'primary' }]
         });
     },
@@ -332,7 +334,8 @@ const Hub = {
             for (const set of regularSets().slice(1)) {
                 const open = Profile.isSetUnlocked(set.id);
                 const extra = set.id === ARCADE_SET ? ' It also opens accessory cards and the Creature Sorting, Puzzle and Tetris mini-games.'
-                    : set.id === 'CC' ? ' It brings the Rust and Hex status conditions, accessories that fit any creature, and the Candy Crush and Snake mini-games.' : '';
+                    : set.id === 'CC' ? ' It brings the Rust and Hex status conditions, accessories that fit any creature, and the Candy Crush and Snake mini-games.'
+                    : set.id === 'TE' ? ' It brings the Victory Peers and Arena cards.' : '';
                 sets.appendChild(h('li', {}, h('strong', { text: set.name }),
                     `: own ${Profile.unlockText(set.id, !open)}. ` + (open ? '✓ Unlocked.' : '') + extra));
             }
@@ -395,6 +398,7 @@ const Hub = {
             tetris: () => this.renderTetris(),
             candy: () => this.renderCandy(),
             snake: () => this.renderSnake(),
+            dots: () => this.renderDots(),
             collection: () => this.renderCollection(),
             stats: () => this.renderStats(),
             save: () => this.renderSave()

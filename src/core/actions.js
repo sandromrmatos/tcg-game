@@ -31,6 +31,8 @@ function drawCards(side, count) {
         s.hand.push(instanceFromDeck(side, s.deck.pop()));
         drawn++;
     }
+    // Verdant Laurel (Triumphant Echoes): each card drawn heals its creature.
+    if (drawn > 0 && typeof verdantLaurelOnDraw === 'function') verdantLaurelOnDraw(side, drawn);
     if (drawn > 0) Render.all();
     return drawn;
 }
@@ -153,6 +155,7 @@ function canAttachEnergy(side) {
     if (gameState.phase !== 'playing') return { ok: false, reason: 'Not in play.' };
     if (gameState.currentTurn !== side) return { ok: false, reason: 'Not your turn.' };
     if (s.energyAttachedThisTurn) return { ok: false, reason: 'Already attached energy this turn.' };
+    if (Timing.active(s.flags.cantAttachEnergyUntil)) return { ok: false, reason: "You can't attach energy this turn (Doom Toll)." };
     if (s.hasAttacked) return { ok: false, reason: 'You have already attacked this turn.' };
     if (creaturesInPlay(side).length === 0) return { ok: false, reason: 'No creature to charge.' };
     return { ok: true };
@@ -191,6 +194,7 @@ async function playCreatureToBench(side, handIndex, benchIndex) {
     const card = s.hand[handIndex];
     if (!card || card.data.stage !== 'Stage 1') return false;
     if (s.bench[benchIndex]) return false;
+    if (handLocked(side)) { Log.warn(HAND_LOCK_REASON); return false; }
 
     // The opponent's card is shown in the middle of the screen first, then
     // flies to its bench slot.
@@ -211,6 +215,10 @@ async function playCreatureToBench(side, handIndex, benchIndex) {
         `${subject(side)} ${verb(side, 'plays', 'play')} ${card.data.name} to the bench.`,
         { kind: 'info', icon: '🃏', side }
     );
+    // Wild Regrowth, Looming Shadow (victory.js): a Victory Peer played to the bench.
+    if (typeof onVictoryPeerBenched === 'function') await onVictoryPeerBenched(side, card);
+    // Pipe Call (Pipelo): may evolve into a borrowed Dreadpipe right away.
+    if (typeof pipeCall === 'function') await pipeCall(side, card);
     return true;
 }
 
@@ -240,6 +248,8 @@ function canEvolveOnto(evolutionCard, targetCard) {
     if (spot && Timing.active(gameState[spot.side].flags.cantEvolveUntil)) {
         return { ok: false, reason: "You can't evolve this turn (Cuddle Storm / Crunch Bloom)." };
     }
+    // Gridlock: no cards from the hand, evolutions included.
+    if (spot && handLocked(spot.side)) return { ok: false, reason: HAND_LOCK_REASON };
     return { ok: true };
 }
 
@@ -254,13 +264,18 @@ function evolutionTargets(side, evolutionCard) {
  * Damage, energy, the evolution id and the evolution chain all carry over.
  * Guardian's Call routes through here too, which is what fixes the original's
  * hand-built replacement object that lost the chain and allowed double evolution.
+ *
+ * @param {object} [opts] { borrowed } — Pipe Call: the evolution is a borrowed
+ *   card (not from the deck), put on right away whatever the turn rules say.
  */
-async function evolveCreature(side, handIndex, location, benchIndex) {
+async function evolveCreature(side, handIndex, location, benchIndex, opts = {}) {
     const s = gameState[side];
     const evolution = s.hand[handIndex];
     const target = location === 'active' ? s.active : s.bench[benchIndex];
 
-    const check = canEvolveOnto(evolution, target);
+    const check = opts.borrowed
+        ? (evolution && target && isEvolutionOf(evolution.data, target.data) ? { ok: true } : { ok: false, reason: 'Nothing to evolve.' })
+        : canEvolveOnto(evolution, target);
     if (!check.ok) {
         Log.warn(check.reason);
         return false;
@@ -321,10 +336,14 @@ async function evolveCreature(side, handIndex, location, benchIndex) {
 
     s.hand.splice(handIndex, 1);
     turnTracker.evolvedThisTurn.add(evolution.evolutionId);
-    trackPlayed(side, evolution.id);
+    // A borrowed card isn't the player's, so it doesn't count for its achievements.
+    if (opts.borrowed) evolution.borrowed = true;
+    else trackPlayed(side, evolution.id);
     // Stamped rather than a boolean, so Thunder Rush can ask "did they evolve
     // on the immediately preceding turn?" without any clearing logic.
     s.flags.evolvedOnTurn = gameState.turnNumber;
+    // Punk Sprout, Graffiti Lash: a Victory Peer evolved this turn.
+    if (isVictoryPeer(evolution)) s.flags.evolvedPeerOnTurn = gameState.turnNumber;
 
     Render.all();
     await Log.say(

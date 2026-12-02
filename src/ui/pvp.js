@@ -280,7 +280,7 @@ const PvP = {
                 c.id, c.type, c.stage, c.hp, c.retreat, c.prevStage,
                 c.move1Name, c.move1Cost, c.move1Damage, c.move1Effect,
                 c.move2Name, c.move2Cost, c.move2Damage, c.move2Effect,
-                c.abilityEffect, c.itemEffect, c.accessoryEffect, c.accessoryType
+                c.abilityEffect, c.itemEffect, c.accessoryEffect, c.accessoryType, c.arenaEffect, c.victoryPeer
             ]);
             this._version = `${PVP_PROTOCOL}-${pvpHash(JSON.stringify(cards))}`;
         }
@@ -596,6 +596,11 @@ const PvP = {
                 const card = s.hand[a.h];
                 const target = this._spot(side, a.loc, a.idx);
                 if (card && target) await AccessoryRegistry.attach(card, side, target);
+                break;
+            }
+            case 'arena': {
+                const card = s.hand[a.h];
+                if (card) await ArenaRegistry.play(card, side);
                 break;
             }
             case 'useAcc': {

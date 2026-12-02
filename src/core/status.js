@@ -19,7 +19,7 @@ const STATUS_CONDITIONS = {
     hallucination: {
         name: 'Hallucination',
         icon: '😵',
-        blurb: 'When attacking, flip a coin. Heads: +10 damage. Tails: 40 self-damage.',
+        blurb: 'When attacking, flip a coin. Heads: +10 damage. Tails: 20 less damage and 40 self-damage.',
         blockedByClarityAura: true
     },
     flux: {
@@ -105,6 +105,16 @@ const Status = {
             await Log.say(
                 `${creatureName(card, targetSide)} is protected from ${condition.name} by Hydration!`,
                 { kind: 'status', icon: '💧' }
+            );
+            return false;
+        }
+
+        // Calm Sash (Triumphant Echoes promo accessory): no status conditions at all.
+        if (typeof accessoryOn === 'function' && accessoryOn(card, 'calmSash')) {
+            AccessoryRegistry.note('calmSash');
+            await Log.say(
+                `${creatureName(card, targetSide)} is protected from ${condition.name} by Calm Sash!`,
+                { kind: 'status', icon: '🎀' }
             );
             return false;
         }

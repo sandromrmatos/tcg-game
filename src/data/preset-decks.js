@@ -8,6 +8,7 @@ const presetEA = n => `Elemental Awakening_${String(n).padStart(2, '0')}.png`;
 const presetGA = n => `Galactic Adventures_${String(n).padStart(2, '0')}.png`;
 const presetTR = n => `Temporal Rift_${String(n).padStart(2, '0')}.png`;
 const presetCC = n => `Crystal Canopy_${String(n).padStart(2, '0')}.png`;
+const presetTE = n => `Triumphant Echoes_${String(n).padStart(2, '0')}.png`;
 /** Two copies of each listed card. */
 const presetTwoOf = (...ids) => ids.flatMap(id => [id, id]);
 
@@ -784,6 +785,198 @@ const presetDeckLists = [
             ...presetTwoOf(presetCC(95), presetCC(96)),                 // Tenyz → Barystellar
             ...presetTwoOf(presetCC(47), presetCC(48)),                 // Coralith → Fizzelle
             ...presetTwoOf(presetCC(70))                                // Star Mantle
+        ]
+    },
+
+    // ---- Triumphant Echoes: Victory Peer decks -------------------------------
+    // Every Triumphant Echoes card (creatures, items, Laurels and both arenas)
+    // is in at least one of these. All creatures are Victory Peers.
+    {
+        name: "Echoes Mystic Peers",
+        type: "preset",
+        set: "TE",
+        energyTypes: ["Mystic"],
+        cards: [
+            ...presetTwoOf(presetTE(6), presetTE(7), presetTE(8)),      // Vintiscent → Vinivel → Châteaurêve
+            ...presetTwoOf(presetTE(3), presetTE(4), presetTE(5)),      // Ribbash → Gnashbow → Abyssjaw
+            ...presetTwoOf(presetTE(20), presetTE(21)),                 // Meluffin → Harmonimp
+            ...presetTwoOf(presetTE(77)),                               // Arcane Laurel
+            presetTE(72), presetTE(75)                                  // Echo Spark, Summit Tonic
+        ]
+    },
+    {
+        name: "Echoes Mystic Harmony",
+        type: "preset",
+        set: "TE",
+        energyTypes: ["Mystic"],
+        cards: [
+            ...presetTwoOf(presetTE(11), presetTE(12)),                 // Joybly → Miriboo
+            ...presetTwoOf(presetTE(33), presetTE(34)),                 // Pantaluna → Solvrenox
+            ...presetTwoOf(presetTE(41), presetTE(42)),                 // Emberique → Ignifae
+            ...presetTwoOf(presetTE(52), presetTE(53)),                 // Girro → Frogruff
+            ...presetTwoOf(presetTE(73)),                               // Peer Swap
+            presetTE(77), presetTE(83)                                  // Arcane Laurel, Echo Battery (Miriboo)
+        ]
+    },
+    {
+        name: "Echoes Celestial Peers",
+        type: "preset",
+        set: "TE",
+        energyTypes: ["Celestial"],
+        cards: [
+            ...presetTwoOf(presetTE(47), presetTE(48), presetTE(49)),   // Bulbion → Shallotrix → Leeklash
+            ...presetTwoOf(presetTE(9), presetTE(10)),                  // Sproutpunk → Vandalweed
+            ...presetTwoOf(presetTE(13), presetTE(14)),                 // Shrubiquist → Bramboulder
+            ...presetTwoOf(presetTE(78), presetTE(75)),                 // Verdant Laurel, Summit Tonic
+            presetTE(83), presetTE(70)                                  // Echo Battery, Peer Sanctuary
+        ]
+    },
+    {
+        name: "Echoes Celestial Orchard",
+        type: "preset",
+        set: "TE",
+        energyTypes: ["Celestial"],
+        cards: [
+            ...presetTwoOf(presetTE(39), presetTE(40)),                 // Drakipom → Pitayern
+            ...presetTwoOf(presetTE(43), presetTE(44)),                 // Ruspo → Glazipear
+            ...presetTwoOf(presetTE(25)),                               // Verdibble
+            ...presetTwoOf(presetTE(61), presetTE(62)),                 // Chocostella → Chocostorm
+            ...presetTwoOf(presetTE(78), presetTE(74)),                 // Verdant Laurel, Fresh Start
+            presetTE(80), presetEA(66)                                  // Steady Laurel, Card Draw
+        ]
+    },
+    {
+        name: "Echoes Mechanic Peers",
+        type: "preset",
+        set: "TE",
+        energyTypes: ["Mechanic"],
+        cards: [
+            ...presetTwoOf(presetTE(63), presetTE(64), presetTE(65)),   // Cragglim → Crystlpebble → Craggleam
+            ...presetTwoOf(presetTE(15), presetTE(16), presetTE(17)),   // Dribbiant → Tiegrance → Executherm
+            ...presetTwoOf(presetTE(1), presetTE(2)),                   // Bricklett → Constructan
+            ...presetTwoOf(presetTE(79), presetTE(75))                  // Iron Laurel, Summit Tonic
+        ]
+    },
+    {
+        name: "Echoes Mechanic Forge",
+        type: "preset",
+        set: "TE",
+        energyTypes: ["Mechanic"],
+        cards: [
+            ...presetTwoOf(presetTE(50), presetTE(51)),                 // Trambolt → Sparcline
+            ...presetTwoOf(presetTE(66), presetTE(67)),                 // Smeltuff → Ferruffin
+            ...presetTwoOf(presetTE(28), presetTE(29)),                 // Twibra → Loomarok
+            ...presetTwoOf(presetTE(35)),                               // Charmillow
+            ...presetTwoOf(presetTE(79), presetTE(82)),                 // Iron Laurel, Fair Play Badge
+            presetTE(71), presetTE(72)                                  // Rival Coliseum, Echo Spark
+        ]
+    },
+    {
+        name: "Echoes Wind Peers",
+        type: "preset",
+        set: "TE",
+        energyTypes: ["Wind"],
+        cards: [
+            ...presetTwoOf(presetTE(36), presetTE(37), presetTE(38)),   // Nestluck → Clovairy → Fortweet
+            ...presetTwoOf(presetTE(57), presetTE(58)),                 // Pychirp → Pyrocluck
+            ...presetTwoOf(presetTE(59), presetTE(60)),                 // Toxplume → Venecrowne
+            ...presetTwoOf(presetTE(81), presetEA(66)),                 // Gale Laurel, Card Draw
+            presetTE(75), presetTE(76)                                  // Summit Tonic, Full House
+        ]
+    },
+    {
+        name: "Echoes Wind Parade",
+        type: "preset",
+        set: "TE",
+        energyTypes: ["Wind"],
+        cards: [
+            ...presetTwoOf(presetTE(68), presetTE(69)),                 // Glimmerbrae → Beltanel
+            ...presetTwoOf(presetTE(18), presetTE(19)),                 // Swirkit → Vortailyn
+            ...presetTwoOf(presetTE(22), presetTE(23), presetTE(24)),   // Pompuff → Lystambulo → Beadventure
+            ...presetTwoOf(presetTE(83), presetTE(76)),                 // Echo Battery (Beltanel), Full House
+            presetTE(81), presetTE(80)                                  // Gale Laurel, Steady Laurel
+        ]
+    },
+    {
+        name: "Echoes Neutral Peers",
+        type: "preset",
+        set: "TE",
+        energyTypes: ["Mystic", "Wind", "Celestial", "Mechanic"],
+        cards: [
+            ...presetTwoOf(presetTE(30), presetTE(31), presetTE(32)),   // Grimbit → Rattire → Mousquetyr
+            ...presetTwoOf(presetTE(54), presetTE(55), presetTE(56)),   // Spido → Spidoll → Arachnush
+            ...presetTwoOf(presetTE(26), presetTE(27)),                 // Franshimo → Chouraxo
+            ...presetTwoOf(presetTE(80)),                               // Steady Laurel
+            presetTE(76), presetTE(70)                                  // Full House, Peer Sanctuary
+        ]
+    },
+    {
+        name: "Echoes Rival Coliseum",
+        type: "preset",
+        set: "TE",
+        energyTypes: ["Mystic", "Mechanic"],
+        cards: [
+            ...presetTwoOf(presetTE(15), presetTE(16), presetTE(17)),   // Dribbiant → Tiegrance → Executherm
+            ...presetTwoOf(presetTE(33), presetTE(34)),                 // Pantaluna → Solvrenox
+            ...presetTwoOf(presetTE(45), presetTE(46)),                 // Chromarat → Prismisqueak
+            ...presetTwoOf(presetTE(73)),                               // Peer Swap
+            presetTE(71), presetTE(82),                                 // Rival Coliseum, Fair Play Badge
+            presetTE(79), presetTE(77)                                  // Iron Laurel, Arcane Laurel
+        ]
+    },
+    // ---- Triumphant Echoes promos ---------------------------------------------
+    {
+        name: "Echoes Promo Pipes",
+        type: "preset",
+        set: "TE",
+        energyTypes: ["Mystic"],
+        cards: [
+            ...presetTwoOf(presetTE(85), presetTE(86), presetTE(87)),   // Pipelo → Dreadpipe → Gallowpipe
+            ...presetTwoOf(presetTE(84)),                               // Mindloch
+            ...presetTwoOf(presetTE(3), presetTE(4), presetTE(5)),      // Ribbash → Gnashbow → Abyssjaw
+            ...presetTwoOf(presetTE(20), presetTE(21)),                 // Meluffin → Harmonimp
+            presetTE(105), presetTE(103)                                // Calm Sash, Peer Scout
+        ]
+    },
+    {
+        name: "Echoes Promo Gusts",
+        type: "preset",
+        set: "TE",
+        energyTypes: ["Wind"],
+        cards: [
+            ...presetTwoOf(presetTE(91), presetTE(92), presetTE(93)),   // Chiquiloma → Regaloma → Imperialoma
+            ...presetTwoOf(presetTE(88), presetTE(89)),                 // Audibolt → Tympanarch
+            ...presetTwoOf(presetTE(90)),                               // Whifflen
+            ...presetTwoOf(presetTE(36), presetTE(37), presetTE(38)),   // Nestluck → Clovairy → Fortweet
+            presetTE(81), presetTE(106)                                 // Gale Laurel, Bloom Locket
+        ]
+    },
+    {
+        name: "Echoes Promo Salt",
+        type: "preset",
+        set: "TE",
+        energyTypes: ["Celestial"],
+        cards: [
+            ...presetTwoOf(presetTE(94), presetTE(95)),                 // Chippa → Saltstormi
+            ...presetTwoOf(presetTE(96)),                               // Omnifine
+            ...presetTwoOf(presetTE(97), presetTE(98)),                 // Saplick → Tongroove
+            presetTE(99),                                               // Florabouche
+            ...presetTwoOf(presetTE(47), presetTE(48), presetTE(49)),   // Bulbion → Shallotrix → Leeklash
+            presetTE(75), presetTE(105), presetTE(106)                  // Summit Tonic, Calm Sash, Bloom Locket
+        ]
+    },
+    {
+        name: "Echoes Promo Gridlock",
+        type: "preset",
+        set: "TE",
+        energyTypes: ["Mechanic"],
+        cards: [
+            ...presetTwoOf(presetTE(100)),                              // Aegithor
+            ...presetTwoOf(presetTE(101), presetTE(102)),               // Sprockub → Tinkursuh
+            ...presetTwoOf(presetTE(63), presetTE(64), presetTE(65)),   // Cragglim → Crystlpebble → Craggleam
+            ...presetTwoOf(presetTE(1), presetTE(2)),                   // Bricklett → Constructan
+            ...presetTwoOf(presetTE(104)),                              // Rally Horn
+            presetTE(79), presetTE(103)                                 // Iron Laurel, Peer Scout
         ]
     }
 ];

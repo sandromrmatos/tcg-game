@@ -33,15 +33,17 @@ const DAMAGE_MODIFIERS = [
     {
         id: 'hallucination',
         label: 'Hallucination',
-        test: ctx => ctx.attacker.flags.hallucinationFlip === 'heads',
-        apply: (ctx, dmg) => dmg + 10
+        // Heads: +10. Tails: 20 less (the 40 self-damage comes after the attack).
+        test: ctx => ctx.attacker.flags.hallucinationFlip === 'heads' || ctx.attacker.flags.hallucinationFlip === 'tails',
+        apply: (ctx, dmg) => ctx.attacker.flags.hallucinationFlip === 'heads' ? dmg + 10 : dmg - 20
         // Not consumed here: the pipeline clears the flip after the attack,
-        // because the tails branch is self-damage applied later.
+        // because the tails branch also has self-damage applied later.
     },
     {
         id: 'superEffective',
         label: 'Super effective',
-        test: ctx => isSuperEffective(ctx.attackerType, ctx.defenderType),
+        // Fair Play Badge (Triumphant Echoes): no super effective bonus against it.
+        test: ctx => isSuperEffective(ctx.attackerType, ctx.defenderType) && !accessoryOn(ctx.defender, 'fairPlayBadge'),
         apply: (ctx, dmg) => dmg + 10
     },
     // Always-on abilities of the attacking side (one bonus each, however many
@@ -373,6 +375,28 @@ const DAMAGE_MODIFIERS = [
         test: ctx => Timing.active(ctx.defender.flags.bigMoveGuardUntil) && effectiveCost(ctx.attacker, ctx.move).length >= 3,
         apply: () => 0
     },
+    // --- Triumphant Echoes (victory.js) ----------------------------------
+    {
+        // Chouraxo, always on: each one in play adds 10 to its side's Victory Peers' attacks.
+        id: 'victoryBoost',
+        label: 'Victory Boost',
+        test: ctx => isVictoryPeer(ctx.attacker) && sideHasAbility(ctx.side, 'victoryBoost'),
+        apply: (ctx, dmg) => passiveBonus('victoryBoost', dmg + 10 * creaturesWithAbility(ctx.side, 'victoryBoost').length)
+    },
+    {
+        // Constructan: 10 less for each Victory Peer its side has in play (itself included).
+        id: 'peerPressure',
+        label: 'Peer Pressure',
+        test: ctx => cardAbilityOn(ctx.defender, 'peerPressure'),
+        apply: (ctx, dmg) => passiveBonus('peerPressure', dmg - 10 * peersInPlay(ctx.foe).length)
+    },
+    {
+        // Peer Sanctuary / Rival Coliseum: Victory Peers take 10 less / more from attacks.
+        id: 'arena',
+        label: 'Arena',
+        test: ctx => arenaDamageDelta(ctx.defender) !== 0,
+        apply: (ctx, dmg) => dmg + arenaDamageDelta(ctx.defender)
+    },
     {
         // Waffle Whirl, Glamour Guard.
         id: 'untouchable',
@@ -487,6 +511,9 @@ function adjustCrossDamage(target, targetSide, amount, source) {
     if (source.kind === 'move' && cardAbilityOn(target, 'ironGuard') && hasCreatureNamed(targetSide, 'Chargorb Electro')) {
         dmg = passiveBonus('ironGuard', dmg - 10);
     }
+    // Triumphant Echoes: the same rules for damage from moves that isn't the attack itself.
+    if (source.kind === 'move' && cardAbilityOn(target, 'peerPressure')) dmg = passiveBonus('peerPressure', dmg - 10 * peersInPlay(targetSide).length);
+    if (source.kind === 'move') dmg += arenaDamageDelta(target);
     if (Timing.active(target.flags.untouchableUntil)) dmg = 0;
     if (bloomshroudSafe(target)) dmg = 0;
     return Math.max(0, dmg);

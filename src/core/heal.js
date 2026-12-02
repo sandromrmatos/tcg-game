@@ -31,6 +31,12 @@ async function healCreature(card, amount, opts = {}) {
         return 0;
     }
 
+    // Bloom Locket (Triumphant Echoes promo): every heal on it is 10 bigger.
+    if (card.damage > 0 && typeof accessoryOn === 'function' && accessoryOn(card, 'bloomLocket')) {
+        AccessoryRegistry.note('bloomLocket');
+        amount += 10;
+    }
+
     const before = card.damage;
     card.damage = Math.max(0, card.damage - amount);
     const restored = before - card.damage;
@@ -196,6 +202,8 @@ async function attachEnergyTo(card, count = 1, opts = {}) {
         );
         await healCreature(card, healAmount, { side: opts.side });
     }
+    // Echo Battery (Triumphant Echoes accessory): a coin for 1 more energy.
+    if (typeof echoBatteryBonus === 'function') await echoBatteryBonus(card, opts);
     return types;
 }
 

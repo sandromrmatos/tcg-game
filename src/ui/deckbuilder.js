@@ -33,7 +33,8 @@ const DeckBuilder = {
         { id: 'effects',    label: 'Move with an effect',    test: c => isCreature(c) && movesOf(c).some(m => m.effect) },
         { id: 'plain',      label: 'Only plain-damage moves', test: c => isCreature(c) && !movesOf(c).some(m => m.effect) },
         { id: 'twoMoves',   label: '2 moves',                test: c => isCreature(c) && movesOf(c).length === 2 },
-        { id: 'oneMove',    label: '1 move',                 test: c => isCreature(c) && movesOf(c).length === 1 }
+        { id: 'oneMove',    label: '1 move',                 test: c => isCreature(c) && movesOf(c).length === 1 },
+        { id: 'victoryPeer', label: '🏆 Victory Peer',       test: c => isVictoryPeer(c) }
     ],
 
     /**

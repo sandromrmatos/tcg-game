@@ -56,6 +56,7 @@ function resetTurnBudget(side) {
     s.hasAttacked = false;
     s.itemUsedThisTurn = false;
     s.accessoryUsedThisTurn = false;
+    s.arenaPlayedThisTurn = false;
     s.retreatedThisTurn = false;
     s.flags.fluxCheckDone = false;
     s.flags.fluxCheckPassed = false;
@@ -84,6 +85,22 @@ async function endTurn() {
         await damageCreature(card, 20, { side: ending, reason: 'Metalic Protection' });
     }
     if (steel.length) await resolveKnockouts();
+    if (isGameOver()) return;
+
+    // Core Stabilizer (Crystal Canopy accessory): its creature loses 10 HP at
+    // the end of every turn, both players' turns. Nothing protects from it.
+    const drained = [];
+    for (const sd of SIDES) {
+        for (const card of creaturesInPlay(sd)) if (accessoryOn(card, 'coreStabilizer')) drained.push([sd, card]);
+    }
+    for (const [sd, card] of drained) {
+        AccessoryRegistry.note('coreStabilizer');
+        card.damage += 10;
+        Render.board();
+        await Log.say(`${creatureName(card, sd)}'s Core Stabilizer drains 10 HP (${Math.max(0, remainingHp(card))}/${maxHp(card)} left).`,
+            { kind: 'damage', icon: '🧿', pace: 0.5 });
+    }
+    if (drained.length) await resolveKnockouts();
     if (isGameOver()) return;
 
     // Forest Kin (Florvulpa), always on: "When your turn ends, you may search
@@ -118,13 +135,14 @@ async function beginTurn() {
     const f = gameState[side].flags;
     if (f.forcedEnergyType && Timing.active(f.forcedEnergyUntil)) {
         gameState[side].turnEnergyType = f.forcedEnergyType;
-        await Log.say(`Starfall Strike: ${possessive(side).toLowerCase()} energy this turn is ${f.forcedEnergyType}.`,
+        await Log.say(`${f.forcedEnergySource || 'Starfall Strike'}: ${possessive(side).toLowerCase()} energy this turn is ${f.forcedEnergyType}.`,
             { kind: 'status', icon: ENERGY_ICONS[f.forcedEnergyType] || '⚡', pace: 0.7 });
     } else {
         gameState[side].turnEnergyType = rollEnergyType(side);
     }
     f.forcedEnergyType = null;
     f.forcedEnergyUntil = null;
+    f.forcedEnergySource = null;
 
     // Draw for the turn. The side going first skips it on turn 1.
     if (isStarterFirstTurn(side)) {
@@ -147,6 +165,7 @@ async function beginTurn() {
         if (isGameOver()) return;
     }
     await accessoriesOnTurnStart(side);
+    if (typeof leekTonic === 'function') await leekTonic(side);
     await evoEchoHeal(side);
     await flipBloomshrouds(side);
     await resolveKnockouts();
@@ -191,6 +210,12 @@ async function announceActiveRestrictions(side) {
     }
     if (Timing.active(s.flags.cantUseAccessoriesUntil)) {
         await Log.say(`${subject(side)} cannot use accessory cards this turn.`, { kind: 'status', icon: '🧊', pace: 0.6 });
+    }
+    if (Timing.active(s.flags.cantAttachEnergyUntil)) {
+        await Log.say(`${subject(side)} cannot attach energy this turn (Doom Toll).`, { kind: 'status', icon: '🔔', pace: 0.6 });
+    }
+    if (handLocked(side)) {
+        await Log.say(`${subject(side)} cannot play cards from the hand this turn (Gridlock).`, { kind: 'status', icon: '⚙️', pace: 0.6 });
     }
     if (abilitiesBlocked(side)) {
         const why = Timing.active(s.flags.abilitiesBlockedUntil) ? 'Ability Seal' : 'Memento Echo';

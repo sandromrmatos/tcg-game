@@ -306,7 +306,7 @@ async function resolveAttack(side, moveNumber) {
         await Log.say(
             flip === 'heads'
                 ? 'The vision sharpens its aim: +10 damage.'
-                : 'The vision turns on it: 40 self-damage after the attack.',
+                : 'The vision turns on it: 20 less damage, and 40 self-damage after the attack.',
             { kind: 'status', icon: '😵', pace: 0.6 }
         );
     }
@@ -323,6 +323,9 @@ async function resolveAttack(side, moveNumber) {
     // Storm Pendant: the first coin this move flips lands heads (coinOverride).
     // Set after the Hallucination roll, which isn't the move's own flip.
     me.flags.pendantHeads = accessoryOn(attacker, 'stormPendant');
+    // Lucky Charm and Gale Laurel (victory.js) decide this move's first coin too.
+    me.flags.peerFlipActive = isVictoryPeer(attacker);
+    me.flags.galeTails = accessoryOn(defender, 'galeLaurel');
     // Mind Trap asks whether a knockout came from an attack.
     gameState.attackingSide = side;
 
@@ -331,11 +334,14 @@ async function resolveAttack(side, moveNumber) {
 
     // ---- Phase D: modifiers --------------------------------------------
     ctx.damage = await applyDamageModifiers(ctx, ctx.damage);
+    // Steady Laurel: the defender's 4 coins (victory.js).
+    ctx.damage = await steadyLaurelReduction(ctx);
 
     // ---- Phase E: application ------------------------------------------
     const redirected = await applyGuardianRedirect(ctx);
     if (!redirected) {
         if (ctx.damage > 0 && await dozeGuardBlocks(defender, foe)) ctx.damage = 0;
+        if (ctx.damage > 0 && await ironLaurelSaves(ctx)) ctx.damage = 0;
         if (ctx.damage > 0) {
             defender.damage += ctx.damage;
             Render.board();
@@ -364,13 +370,47 @@ async function resolveAttack(side, moveNumber) {
     // Remembered after the effects, so Reverie Talon reads the attack before this one.
     me.lastAttack = { name: move.name, turn: gameState.turnNumber };
     me.flags.pendantHeads = false;
+    me.flags.peerFlipActive = false;
+    me.flags.galeTails = false;
 
     try {
         await resolveKnockouts();
     } finally {
         gameState.attackingSide = null;
     }
+    // Salt Squall (Saltstormi): it may attack again before the turn ends.
+    if (await bonusAttack(side, attacker)) return;
     await endTurn();
+}
+
+/**
+ * Salt Squall: one more attack this turn, if the creature that flipped for it
+ * is still the active one. The player (or the AI) picks the move, or stops.
+ * Returns true when it attacked again (that attack ends the turn itself).
+ */
+async function bonusAttack(side, attacker) {
+    const s = gameState[side];
+    const f = s.flags;
+    if (!(f.extraAttacks > 0) || f.extraAttacksTurn !== gameState.turnNumber) return false;
+    if (gameState.phase !== 'playing' || isGameOver() || s.active !== attacker || attacker.evolutionId !== f.extraAttacksId) {
+        f.extraAttacks = 0;
+        return false;
+    }
+    if (!gameState[foeOf(side)].active) return false;
+    f.extraAttacks--;
+    s.hasAttacked = false;
+    const moves = usableMoves(side);
+    if (!moves.length) { s.hasAttacked = true; f.extraAttacks = 0; return false; }
+    const pick = await chooseOptionOf(side, {
+        title: `Salt Squall: attack again with ${attacker.data.name}?`,
+        subtitle: `${f.extraAttacks + 1} attack${f.extraAttacks ? 's' : ''} left this turn. Cancel ends your turn.`,
+        options: moves.map(m => ({ label: `${m.name}${m.damage ? ` (${m.damage})` : ''}`, value: m.number })),
+        cancellable: true,
+        aiPick: () => { const c = typeof aiChooseMove === 'function' ? aiChooseMove(side) : null; return c ? c.number : null; }
+    });
+    if (!pick) { s.hasAttacked = true; f.extraAttacks = 0; return false; }
+    await resolveAttack(side, pick);
+    return true;
 }
 
 /**

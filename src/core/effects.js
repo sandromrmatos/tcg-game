@@ -1558,10 +1558,15 @@ function coinOverride(raw) {
     }
     if (f.pendantHeads) {
         f.pendantHeads = false;
+        // The flipping side's own guarantee beats Gale Laurel.
+        f.galeTails = false;
         if (typeof AccessoryRegistry !== 'undefined') AccessoryRegistry.note('stormPendant');
         Log.write('Storm Pendant: the first coin of this move lands on heads.', { kind: 'item', icon: '🧿' });
         return 'heads';
     }
+    // Lucky Charm and Gale Laurel (victory.js).
+    const peer = typeof peerCoinOverride === 'function' ? peerCoinOverride(f) : null;
+    if (peer) return peer;
     return raw;
 }
 
@@ -2067,6 +2072,61 @@ EffectRegistry.register('mindDust', {
     }
 });
 
+// Shardaroo — "This move does no damage to Mechanic or Mystic creatures."
+EffectRegistry.register('crystalKick', {
+    async onDamageCalc(ctx) {
+        if (ctx.defenderType !== 'Mechanic' && ctx.defenderType !== 'Mystic') return ctx.damage;
+        await ctx.say(`${ctx.defender.data.name} is ${ctx.defenderType}: no damage.`, { kind: 'info', pace: 0.5 });
+        return 0;
+    }
+});
+
+// Shardaroo — "It also does 30 damage to each of your benched creatures that has full HP."
+EffectRegistry.register('shatterStorm', {
+    async onResolve(ctx) {
+        for (const c of benchCreatures(ctx.side).filter(c => c.damage === 0)) {
+            await damageCreature(c, 30, { side: ctx.side, location: 'bench', reason: ctx.move.name });
+        }
+    }
+});
+
+// Listonog — "Does 20 more damage if this creature has more energy than your opponent's active creature."
+EffectRegistry.register('surplusStrike', bonusIf(20, ctx => ctx.attacker.energy > ctx.defender.energy,
+    () => 'More energy than the opposing active creature'));
+
+/** Echo Mimicry: the moves of this side's benched Neutral creatures it could copy. */
+function echoMimicryChoices(side) {
+    const out = [];
+    for (const c of benchCreatures(side)) {
+        if (getCardType(c.data) !== 'Neutral') continue;
+        for (const m of movesOf(c.data)) if (m.effect !== 'echoMimicry') out.push({ from: c, move: m });
+    }
+    return out;
+}
+
+// Listonog — "Use any move of one of your benched Neutral creatures as this move."
+// The copied move runs as Listonog's own: its damage, its effects, Listonog as the attacker.
+EffectRegistry.register('echoMimicry', {
+    async onDamageCalc(ctx) {
+        const choices = echoMimicryChoices(ctx.side);
+        if (!choices.length) {
+            await ctx.say('No benched Neutral creature to copy: no damage.', { kind: 'info', pace: 0.5 });
+            return 0;
+        }
+        const i = await chooseOptionOf(ctx.side, {
+            title: 'Echo Mimicry: copy which move?',
+            options: choices.map((c, k) => ({ label: `${c.move.name}${c.move.damage ? ` (${c.move.damage})` : ''} · ${c.from.data.name}`, value: k })),
+            // The AI copies the move it expects to hit hardest.
+            aiPick: () => choices.reduce((best, c, k) => (estimateMoveDamage(c.move, ctx.side) > estimateMoveDamage(choices[best].move, ctx.side) ? k : best), 0)
+        });
+        const pick = choices[typeof i === 'number' ? i : 0];
+        await ctx.say(`${creatureName(ctx.attacker, ctx.side)} copies ${pick.from.data.name}'s ${pick.move.name}!`, { kind: 'attack', icon: '🪞', pace: 0.6 });
+        ctx.move = Object.assign({}, pick.move, { copiedFrom: pick.from.data.name });
+        ctx.damage = pick.move.damage || 0;
+        return EffectRegistry.damageCalc(ctx);
+    }
+});
+
 /** A full bench of Mystic creatures (Aetherave's Mental Break). */
 function fullMysticBench(side) {
     const bench = benchCreatures(side);
@@ -2179,6 +2239,9 @@ const EXPECTED_DAMAGE = {
     angryScratch: move => move.damage + 15,
     violentSting: () => 120,                  // 6 rolls on average
     mentalBreak: (move, v) => move.damage + (fullMysticBench(v.side) ? 40 : 0),
+    crystalKick: (move, v) => (['Mechanic', 'Mystic'].includes(getCardType(v.defender.data)) ? 0 : move.damage),
+    surplusStrike: (move, v) => move.damage + (v.attacker.energy > v.defender.energy ? 20 : 0),
+    echoMimicry: (move, v) => echoMimicryChoices(v.side).reduce((best, c) => Math.max(best, estimateMoveDamage(c.move, v.side)), 0),
     nutBash: () => 0
 };
 

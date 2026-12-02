@@ -726,7 +726,7 @@ const CARD_TEXT = {
         "accessory": "Attach to any creature. While it is a Stage 1, it has 20 extra HP."
     },
     "Crystal Canopy_68.png": {
-        "accessory": "Attach to any creature. Its moves that cost 3 or more energy need one less Neutral energy."
+        "accessory": "Attach to any creature. Its moves that cost 3 or more energy need one less Neutral energy. At the end of each turn, it takes 10 damage."
     },
     "Crystal Canopy_69.png": {
         "accessory": "Attach to a Mystic creature. If this creature is knocked out, draw 2 cards."
@@ -809,6 +809,246 @@ const CARD_TEXT = {
     "Crystal Canopy_98.png": {
         "move2": "If your opponent's active creature has an ability, it can't retreat next turn."
     },
+    // ---- Triumphant Echoes ----
+    "Triumphant Echoes_02.png": {
+        "move1": "Does 10 damage for each Victory Peer with an ability in play (both players).",
+        "ability": "This creature takes 10 less damage for each Victory Peer you have in play."
+    },
+    "Triumphant Echoes_03.png": {
+        "move1": "Flip a coin. If heads, draw a card."
+    },
+    "Triumphant Echoes_05.png": {
+        "move1": "Flip a coin for each benched Victory Peer. For each heads, your opponent shuffles a random hand card into their deck."
+    },
+    "Triumphant Echoes_06.png": {
+        "move1": "No damage unless your bench is full of Victory Peers."
+    },
+    "Triumphant Echoes_07.png": {
+        "move1": "Unless your bench is full of Victory Peers, this creature takes 30 damage."
+    },
+    "Triumphant Echoes_08.png": {
+        "move1": "If your bench is full of Victory Peers, your opponent's active creature gets Rust and Hallucination.",
+        "move2": "If your bench is full of Victory Peers, this move does 60 more damage."
+    },
+    "Triumphant Echoes_09.png": {
+        "move1": "If you evolved a Victory Peer this turn, does 30 more damage."
+    },
+    "Triumphant Echoes_10.png": {
+        "move1": "If you evolved a Victory Peer this turn, does 50 more damage.",
+        "ability": "While active, heal 20 HP each time you put a Victory Peer on your bench."
+    },
+    "Triumphant Echoes_11.png": {
+        "move1": "No damage if your opponent's active creature is a Victory Peer."
+    },
+    "Triumphant Echoes_12.png": {
+        "move1": "No damage if your opponent's active creature is a Victory Peer.",
+        "ability": "When knocked out, move all its energy to a random benched Victory Peer."
+    },
+    "Triumphant Echoes_13.png": {
+        "move1": "Flip 3 coins. If all are heads, does 20 damage.",
+        "ability": "Once a turn, discard a Stage 1 Victory Peer from your hand to fully heal one of your Victory Peers."
+    },
+    "Triumphant Echoes_14.png": {
+        "move1": "Flip 3 coins. If all are heads, does 60 damage.",
+        "ability": "Once a turn, discard a Stage 1 Victory Peer from your hand to fully heal all your Victory Peers."
+    },
+    "Triumphant Echoes_17.png": {
+        "move1": "Flip a coin for each Victory Peer you have in play. 2+ heads: this creature can't be damaged next turn."
+    },
+    "Triumphant Echoes_18.png": {
+        "move1": "Does 10 more damage for each Victory Peer in your discard pile."
+    },
+    "Triumphant Echoes_19.png": {
+        "move1": "Does 20 more damage for each Victory Peer in your discard pile."
+    },
+    "Triumphant Echoes_21.png": {
+        "move1": "If you have more Victory Peers in play than your opponent, their active creature gets Flux and Hex.",
+        "move2": "If none of your Victory Peers in play has damage, does 70 more damage."
+    },
+    "Triumphant Echoes_24.png": {
+        "move2": "Also does 100 damage to each of your benched creatures that isn't a Victory Peer."
+    },
+    "Triumphant Echoes_25.png": {
+        "move2": "Draw a card for each Victory Peer on your bench."
+    },
+    "Triumphant Echoes_27.png": {
+        "ability": "Attacks by your Victory Peers do 10 more damage."
+    },
+    "Triumphant Echoes_28.png": {
+        "move1": "Discard an energy from this creature."
+    },
+    "Triumphant Echoes_29.png": {
+        "ability": "While active, each time you bench a Victory Peer, do 30 damage to your opponent's active creature."
+    },
+    "Triumphant Echoes_30.png": {
+        "move1": "Flip a coin for each Victory Peer on your bench. Does 10 damage for each heads."
+    },
+    "Triumphant Echoes_31.png": {
+        "move1": "You may discard a benched Victory Peer. If you do, does 50 more damage."
+    },
+    "Triumphant Echoes_32.png": {
+        "move1": "Discard any number of benched Victory Peers. Does 30 more damage for each one."
+    },
+    "Triumphant Echoes_34.png": {
+        "move2": "Flip a coin for each Victory Peer on your bench. Does 30 more damage for each heads."
+    },
+    "Triumphant Echoes_35.png": {
+        "move1": "Reveal the top 3 cards of your deck. Does 50 damage for each Victory Peer. Put those in your hand; discard the rest."
+    },
+    "Triumphant Echoes_36.png": {
+        "move1": "Does 10 damage for each Victory Peer you have in play."
+    },
+    "Triumphant Echoes_37.png": {
+        "move1": "Does 20 damage for each Victory Peer you have in play."
+    },
+    "Triumphant Echoes_38.png": {
+        "move1": "Does 30 damage for each Victory Peer you have in play."
+    },
+    "Triumphant Echoes_40.png": {
+        "move2": "If all your Victory Peers in play have an accessory, does 40 more damage.",
+        "ability": "When an item heals one of your Victory Peers, flip a coin. If heads, put that item back in your hand."
+    },
+    "Triumphant Echoes_41.png": {
+        "move1": "Does 10 damage for each energy attached to your Victory Peers."
+    },
+    "Triumphant Echoes_42.png": {
+        "move1": "Does 20 damage for each energy attached to your Victory Peers."
+    },
+    "Triumphant Echoes_49.png": {
+        "ability": "At the start of your turn, heal 10 HP from each of your Victory Peers."
+    },
+    "Triumphant Echoes_54.png": {
+        "move1": "Flip a coin for each Victory Peer on your bench. Attach an energy to this creature for each heads."
+    },
+    "Triumphant Echoes_55.png": {
+        "move1": "Attach an energy to one of your benched Victory Peers."
+    },
+    "Triumphant Echoes_56.png": {
+        "ability": "Once per turn, you may move all energy from this creature to your active Victory Peer."
+    },
+    "Triumphant Echoes_58.png": {
+        "move2": "For each Victory Peer you have in play, do 40 damage to a random opposing creature (it can repeat)."
+    },
+    "Triumphant Echoes_62.png": {
+        "move1": "If you have Victory Peers of 3 different types in play, does 70 more damage."
+    },
+    "Triumphant Echoes_64.png": {
+        "move1": "Discard a random energy from one of your Victory Peers in play."
+    },
+    "Triumphant Echoes_65.png": {
+        "move2": "Discard any energy from your Victory Peers. Does 50 more damage for each one discarded."
+    },
+    "Triumphant Echoes_66.png": {
+        "move1": "Flip a coin for each Victory Peer in play (both players). Does 10 damage for each heads."
+    },
+    "Triumphant Echoes_67.png": {
+        "move2": "Flip a coin for each Victory Peer in play (both players). Does 30 damage for each heads."
+    },
+    "Triumphant Echoes_68.png": {
+        "move1": "Heal 10 damage from this creature."
+    },
+    "Triumphant Echoes_69.png": {
+        "move1": "Heal 20 damage from this creature.",
+        "move2": "This creature takes 20 damage.",
+        "ability": "The first coin you flip each turn for a Victory Peer's attack or ability is heads."
+    },
+    "Triumphant Echoes_70.png": {
+        "arena": "Victory Peers in play (both players) take 10 less damage from attacks."
+    },
+    "Triumphant Echoes_71.png": {
+        "arena": "Victory Peers in play (both players) take 10 more damage from attacks."
+    },
+    "Triumphant Echoes_72.png": {
+        "item": "If a Victory Peer is in your discard pile, attach an energy to your active Victory Peer."
+    },
+    "Triumphant Echoes_73.png": {
+        "item": "Switch your active Victory Peer with one of your benched Victory Peers. No retreat cost."
+    },
+    "Triumphant Echoes_74.png": {
+        "item": "Choose a damaged Victory Peer with energy. Discard all its energy and heal it fully."
+    },
+    "Triumphant Echoes_75.png": {
+        "item": "Heal 50 HP from one of your Stage 3 Victory Peers."
+    },
+    "Triumphant Echoes_76.png": {
+        "item": "Only with a bench full of Victory Peers. Draw 3 cards."
+    },
+    "Triumphant Echoes_77.png": {
+        "accessory": "Attach to a Mystic Victory Peer. It has 30 more HP."
+    },
+    "Triumphant Echoes_78.png": {
+        "accessory": "Attach to a Celestial Victory Peer. Each time you draw a card, it heals 20 HP."
+    },
+    "Triumphant Echoes_79.png": {
+        "accessory": "Attach to a Mechanic Victory Peer. If an attack would knock it out, flip a coin. Heads: no damage. Then discard it."
+    },
+    "Triumphant Echoes_80.png": {
+        "accessory": "Attach to a Neutral Victory Peer. When attacked, flip 4 coins: 10 less damage for each heads."
+    },
+    "Triumphant Echoes_81.png": {
+        "accessory": "Attach to a Wind Victory Peer. Your opponent's first coin flip attacking it is tails, unless their card makes it heads."
+    },
+    "Triumphant Echoes_82.png": {
+        "accessory": "Attach to a Victory Peer. Attacks against it get no super effective bonus."
+    },
+    "Triumphant Echoes_83.png": {
+        "accessory": "Attach to a Victory Peer with an ability. Each time energy is attached to it, flip a coin. Heads: attach 1 more."
+    },
+    "Triumphant Echoes_84.png": {
+        "move1": "Roll a dice per Victory Peer you have in play or discarded. Two or more 6s: your opponent can't attach energy next turn."
+    },
+    "Triumphant Echoes_85.png": {
+        "move1": "Draw a card.",
+        "ability": "When you bench it with 4 Victory Peers in play (counting it), you may evolve it into a borrowed Dreadpipe."
+    },
+    "Triumphant Echoes_87.png": {
+        "move1": "Your opponent is now affected by Hallucination."
+    },
+    "Triumphant Echoes_89.png": {
+        "move1": "Take an accessory that only fits Victory Peers from your deck into your hand."
+    },
+    "Triumphant Echoes_90.png": {
+        "ability": "Once per turn, roll a dice per energy on your Victory Peers. Total 13+: your opponent's next energy is Wind."
+    },
+    "Triumphant Echoes_91.png": {
+        "move1": "You may switch this creature with one of your benched creatures, with no retreat cost."
+    },
+    "Triumphant Echoes_93.png": {
+        "move2": "Does 30 damage for each Stage 3 Victory Peer you have in play."
+    },
+    "Triumphant Echoes_94.png": {
+        "move1": "If this is its first attack, it can't be damaged during your opponent's next turn."
+    },
+    "Triumphant Echoes_95.png": {
+        "ability": "Once per turn while active, flip a coin per accessory on Victory Peers. Attack once per heads this turn."
+    },
+    "Triumphant Echoes_96.png": {
+        "move2": "Roll a dice for each benched Victory Peer. Each odd roll does 10 damage to a random opposing benched creature."
+    },
+    "Triumphant Echoes_98.png": {
+        "move1": "Flip a coin. Heads: put a Summit Tonic or Full House from your discard pile into your hand."
+    },
+    "Triumphant Echoes_99.png": {
+        "move2": "Roll a dice for each Victory Peer in your discard pile. If any roll is a 3, this creature heals fully."
+    },
+    "Triumphant Echoes_100.png": {
+        "move1": "Flip a coin for each retreat cost point of your Victory Peers in play. 5 or more heads: 70 more damage."
+    },
+    "Triumphant Echoes_102.png": {
+        "move2": "If your Victory Peers in play have over 250 HP left in total, your opponent can't play cards from their hand next turn."
+    },
+    "Triumphant Echoes_103.png": {
+        "item": "Draw cards until you draw a Victory Peer creature, or the deck runs out. Then discard 2 cards from your hand."
+    },
+    "Triumphant Echoes_104.png": {
+        "item": "This turn, your Victory Peers' attacks cost one less Neutral energy."
+    },
+    "Triumphant Echoes_105.png": {
+        "accessory": "Attach to a Victory Peer. It can't get status conditions."
+    },
+    "Triumphant Echoes_106.png": {
+        "accessory": "Attach to a Victory Peer. Each time it is healed, it heals 10 HP more."
+    },
     // ---- Mythical ----
     "mythical_01.png": {
         "move1": "Flip a coin. If heads, this move does 30 extra damage.",
@@ -824,6 +1064,16 @@ const CARD_TEXT = {
         "move1": "Flip a coin. If heads, take a random card from your opponent's hand.",
         "move2": "If your bench is full of Mystic creatures, this move does 40 extra damage.",
         "ability": "Once per turn, while active, you may use an ability of one of your opponent's creatures."
+    },
+    "mythical_04.png": {
+        "move1": "This move does no damage to Mechanic or Mystic creatures.",
+        "move2": "It also does 30 damage to each of your benched creatures that has full HP.",
+        "ability": "Once per turn, while active, you may attach a Wind energy to one of your benched creatures that has damage."
+    },
+    "mythical_05.png": {
+        "move1": "Does 20 more damage if this creature has more energy than your opponent's active creature.",
+        "move2": "Use any move of one of your benched Neutral creatures as this move.",
+        "ability": "While this creature is active, your opponent's attacks cost one more Neutral energy."
     }
 
 };

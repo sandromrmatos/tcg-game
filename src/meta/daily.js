@@ -74,6 +74,17 @@ function dailyMoveEffect(card) {
     return !!card && isCreature(card) && movesOf(card).some(m => m.effect);
 }
 
+/** The sets an onlySet rule names (older saves have a single setId). */
+function dailyRuleSets(r) {
+    return Array.isArray(r.setIds) ? r.setIds : [r.setId];
+}
+
+/** "Elemental Awakening", "A and B", "A, B and C". */
+function dailySetNames(r) {
+    const names = dailyRuleSets(r).map(id => (setById(id) || { name: id }).name);
+    return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+}
+
 /** Part of an evolution line (evolves, or evolves from something). */
 function dailyEvolves(card) {
     return (card.prevStageIds || []).length > 0 || (card.nextStageIds || []).length > 0;
@@ -149,12 +160,37 @@ const DAILY_RESTRICTIONS = {
         allows: (r, c) => !isAccessory(c),
         available: ctx => ctx.accessoriesOpen
     },
+    // One or more of the player's unlocked sets, for every card or only for
+    // one kind: "Only Elemental Awakening and Triumphant Echoes cards",
+    // "Creature cards from Galactic Adventures only (items and accessories
+    // can be from any set)". A rule saved before (one setId) still reads as
+    // "Only <set> cards".
     onlySet: {
         group: 'pool',
-        label: r => `Only ${(setById(r.setId) || { name: r.setId }).name} cards`,
-        allows: (r, c) => c.set === r.setId,
+        label: r => {
+            const names = dailySetNames(r);
+            if (r.scope === 'creatures') return `Creature cards from ${names} only (items and accessories can be from any set)`;
+            if (r.scope === 'items') return `${r.arenas ? 'Items, accessories and Arenas' : 'Items and accessories'} from ${names} only (creatures can be from any set)`;
+            return `Only ${names} cards`;
+        },
+        allows: (r, c) => {
+            const sets = dailyRuleSets(r);
+            if (r.scope === 'creatures') return !isCreature(c) || sets.includes(c.set);
+            if (r.scope === 'items') return isCreature(c) || sets.includes(c.set);
+            return sets.includes(c.set);
+        },
         available: ctx => ctx.sets.length >= 2,
-        make: (ctx, rng) => ({ setId: rng.pick(ctx.sets) })
+        make: (ctx, rng) => {
+            // Up to 2 sets (3 once there are 5 or more), always fewer than all.
+            const most = ctx.sets.length >= 5 ? 3 : Math.min(2, ctx.sets.length - 1);
+            const count = 1 + rng.int(most);
+            const setIds = rng.shuffle(ctx.sets.slice()).slice(0, count).sort((a, b) => setOrder(a) - setOrder(b));
+            let scope = rng.pick(['all', 'all', 'creatures', 'creatures', 'items']);
+            if (scope === 'items' && !cardDatabase.some(c => !isCreature(c) && setIds.includes(c.set))) scope = 'all';
+            const params = { setIds, scope };
+            if (scope === 'items') params.arenas = cardDatabase.some(c => isArena(c) && ctx.sets.includes(c.set));
+            return params;
+        }
     },
     evolvingOnly: dailyCapRule({
         group: 'evo',
@@ -712,7 +748,7 @@ const Daily = {
             for (const m of present) {
                 const src = modes[m.id];
                 out.modes[m.id] = {
-                    restrictions: src.restrictions.map(r => Object.assign({}, r)),
+                    restrictions: src.restrictions.map(r => Object.assign({}, r, Array.isArray(r.setIds) ? { setIds: r.setIds.slice() } : {})),
                     deck: {
                         name: String(src.deck.name || `Daily challenge (${m.name})`),
                         cards: src.deck.cards.slice(),

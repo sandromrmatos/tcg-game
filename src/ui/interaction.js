@@ -74,11 +74,34 @@ async function onHandCardClick(card, handIndex) {
         await onPlayItem(card, handIndex);
     } else if (isAccessory(card.data)) {
         await onPlayAccessory(card);
+    } else if (isArena(card.data)) {
+        await onPlayArena(card);
     } else if (card.data.stage === 'Stage 1') {
         await onPlayCreature(card, handIndex);
     } else {
         await onEvolve(card, handIndex);
     }
+}
+
+/** Play an Arena: it goes into the shared slot, replacing the one in play. */
+async function onPlayArena(card) {
+    const check = ArenaRegistry.canPlay(card, 'player');
+    if (!check.ok) {
+        Log.warn(check.reason);
+        return;
+    }
+    const now = gameState.arena;
+    const confirmed = await confirmAction({
+        title: `Play ${card.data.name}?`,
+        message: cardText(card.id, 'arena') + (now ? ` It replaces ${now.card.data.name}.` : ''),
+        okLabel: 'Play Arena',
+        cardId: card.id
+    });
+    if (!confirmed) return;
+    await runExclusive(async () => {
+        if (!pvpSend({ t: 'arena', h: gameState.player.hand.indexOf(card) })) return;
+        await ArenaRegistry.play(card, 'player');
+    });
 }
 
 /** Attach an accessory: pick one of your creatures of its type. */
@@ -151,6 +174,10 @@ async function onPlayItem(card, handIndex) {
 }
 
 async function onPlayCreature(card, handIndex) {
+    if (handLocked('player')) {
+        Log.warn(HAND_LOCK_REASON);
+        return;
+    }
     const slots = emptyBenchSlots('player');
     if (slots.length === 0) {
         Log.warn('Your bench is full.');

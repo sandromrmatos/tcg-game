@@ -33,7 +33,7 @@ const SORTING_IMAGES = 18;
 const PUZZLE_SIZE = 7;          // hard mode: 7 × 7 pieces
 
 Object.assign(Hub, {
-    arcade: { timer: null, sorting: null, puzzle: null, tetris: null, candy: null, snake: null, result: null },
+    arcade: { timer: null, sorting: null, puzzle: null, tetris: null, candy: null, snake: null, dots: null, result: null },
 
     /** Rules and rewards for the game pages and the Mini-games list. */
     arcadeInfo: {
@@ -48,11 +48,15 @@ Object.assign(Hub, {
             rules: 'Each cleared line is 1 point. 25+ points: 5 credits and a gem. 13+: 3 credits and maybe a gem. 6+: 2 credits. Less: 1 credit.' },
         // Crystal Canopy
         candy: { icon: '🍬', name: 'Candy Crush', page: 'candy', exactSunday: true,
-            about: 'Level 3: swap candies to match 3 or more in 3 minutes, around blocked cells and cracked rocks.',
+            about: 'Level 3: swap candies to match 3 or more in 3 minutes on a 9×9 board, around blocked corners and cracked rocks.',
             rules: 'Tap a candy, then a neighbour to swap them. 4,000+ points: 5 credits and a 50% chance of a gem (a sure gem on Sundays). 3,000+: 3 credits. 2,500+: 2 credits. Less: 1 credit.' },
         snake: { icon: '🐍', name: 'Snake', page: 'snake', exactSunday: true,
             about: 'The small board: eat to grow, and don\'t bite yourself. The edges wrap around.',
-            rules: 'Swipe or use the arrows. Length 22+: 5 credits and a 50% chance of a gem (a sure gem on Sundays). 18-21: 3 credits. 12-17: 2 credits. Less: 1 credit.' }
+            rules: 'Swipe or use the arrows. Length 22+: 5 credits and a 50% chance of a gem (a sure gem on Sundays). 18-21: 3 credits. 12-17: 2 credits. Less: 1 credit.' },
+        // Triumphant Echoes
+        dots: { icon: '🔵', name: 'Two Dots', page: 'dots', exactSunday: true,
+            about: 'Hard mode: join same-colour neighbours on a 6×6 board of 5 colours, in 2 minutes.',
+            rules: 'Drag across neighbouring dots of one colour (up, down, left, right), then let go. 2 dots: 1 point, 3: 2, 4: 4, 5: 7, 6: 10, 7: 13, 8: 16, then +3 a dot. 210+: 5 credits and a 50% chance of a gem (a sure gem on Sundays). 160-209: 3 credits. 130-159: 2 credits. Less: 1 credit.' }
     },
 
     arcadeListEntries() {
@@ -78,7 +82,7 @@ Object.assign(Hub, {
             return false;
         }
         const scored = ARCADE_SCORE_GAMES.includes(key);
-        const unit = key === 'snake' ? 'Length' : 'Score';
+        const unit = key === 'snake' ? 'Length' : 'Score';   // Two Dots: points
         const r = this.arcade.result;
         if (r && r.key === key) {
             host.appendChild(h('div', { class: 'result-banner win' },
@@ -529,15 +533,28 @@ Object.assign(Hub, {
 // saved as it goes, and a game left half-way ends on the score it had reached.
 // ============================================================================
 
-const CANDY_SIZE = 8;
+// 9 × 9 with only the 2 × 2 corners blocked, and fewer rocks: the old 8 × 8
+// board with a blocked centre had about 3 possible moves at a time and often
+// none (it reshuffled); this one has about 9 and practically never runs dry.
+const CANDY_SIZE = 9;
 const CANDY_SECONDS = 180;
-const CANDY_BROKEN_CHANCE = 0.15;
-// Level 3: the four corners and the centre are blocked.
-const CANDY_BLOCKED = new Set([0, 1, 8, 9, 6, 7, 14, 15, 48, 49, 56, 57, 54, 55, 62, 63, 27, 28, 35, 36]);
+const CANDY_BROKEN_CHANCE = 0.10;
+const CANDY_BLOCKED = (() => {
+    const s = new Set(), S = CANDY_SIZE;
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) {
+        s.add(y * S + x); s.add(y * S + S - 1 - x); s.add((S - 1 - y) * S + x); s.add((S - 1 - y) * S + S - 1 - x);
+    }
+    return s;
+})();
 const CANDY_FACES = ['🍓', '🍊', '🍋', '🍏', '🫐', '🍇'];
 const BROKEN = -1, BLOCKED = -2;
 
 const SNAKE_TILES = 15;
+
+const DOTS_SIZE = 6;            // hard mode: 6 × 6, 5 colours, 2 minutes
+const DOTS_COLORS = 5;
+const DOTS_SECONDS = 120;
+const DOTS_LINE_COLOURS = ['#F8C630', '#3DDC97', '#EE5A6F', '#357ABD', '#9B59B6'];
 
 Object.assign(Hub, {
     // -----------------------------------------------------------------------
@@ -671,12 +688,16 @@ Object.assign(Hub, {
         return false;
     },
 
-    /** Shuffles the candies (not rocks or blocked cells) until a move exists and nothing matches. */
+    /**
+     * Shuffles the candies (not rocks or blocked cells) until a move exists and
+     * nothing matches. If shuffling the same candies can't do it, new candies
+     * are dealt, so the board is never left without a move.
+     */
     candyShuffle(board) {
         const spots = [];
         board.forEach((v, i) => { if (v >= 0) spots.push(i); });
-        for (let tries = 0; tries < 60; tries++) {
-            const vals = spots.map(i => board[i]);
+        for (let tries = 0; tries < 200; tries++) {
+            const vals = tries < 40 ? spots.map(i => board[i]) : spots.map(() => Math.floor(Math.random() * CANDY_FACES.length));
             for (let k = vals.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [vals[k], vals[j]] = [vals[j], vals[k]]; }
             spots.forEach((i, k) => { board[i] = vals[k]; });
             if (this.candyHasMove(board) && !this.candyMatches(board).size) return;
@@ -748,6 +769,182 @@ Object.assign(Hub, {
             this.candyDraw();
             setTimeout(() => { if (this.arcade.candy === c) this.candyResolve(); }, 120);
         }, 320);
+    },
+
+    // -----------------------------------------------------------------------
+    // Two Dots (hard: 6 × 6, 5 colours, 2 minutes; from the arcade)
+    // -----------------------------------------------------------------------
+
+    renderDots() {
+        const host = this.pageHost('dots');
+        const st = Profile.arcadeStatus('dots');
+        this.stopArcadeTimer();
+        if (st.active && !this.arcade.dots) {
+            this.finishArcadeGame('dots', { score: st.game.score });
+            return;
+        }
+        this.setNavLocked(st.active);
+        if (!this.arcadeHeader(host, 'dots', st) && !st.active) return;
+        if (!st.active) {
+            host.appendChild(this.arcadeStartButton('dots', () => {
+                this.arcade.dots = this.newDots();
+                this.renderDots();
+            }));
+            return;
+        }
+        const d = this.arcade.dots;
+        const clock = h('div', { class: 'arcade-clock' });
+        const score = h('div', { class: 'arcade-clock', text: `Score: ${d.score}` });
+        const board = h('div', { class: 'dots-board' });
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        line.setAttribute('class', 'dots-line');
+        const wrap = h('div', { class: 'dots-wrap' }, board, line);
+        d.cells = [];
+        for (let i = 0; i < DOTS_SIZE * DOTS_SIZE; i++) {
+            const cell = h('button', { class: 'dot-cell', type: 'button', 'data-i': String(i), 'aria-label': 'Dot' });
+            d.cells.push(cell);
+            board.appendChild(cell);
+        }
+        d.scoreEl = score;
+        d.line = line;
+        d.wrap = wrap;
+        host.appendChild(h('div', { class: 'arcade-head-row' }, clock, score));
+        host.appendChild(wrap);
+        host.appendChild(h('p', { class: 'page-sub', text: 'Drag across neighbouring dots of the same colour, then let go.' }));
+        // One pointer drag: down on a dot starts the chain, moving over dots extends it.
+        const at = e => {
+            const el = document.elementFromPoint(e.clientX, e.clientY);
+            const cell = el && el.closest && el.closest('.dot-cell');
+            return cell && d.cells.includes(cell) ? Number(cell.dataset.i) : null;
+        };
+        board.addEventListener('pointerdown', e => {
+            const i = at(e);
+            if (i === null) return;
+            e.preventDefault();
+            this.dotsStart(i);
+        });
+        board.addEventListener('pointermove', e => {
+            if (!d.drawing) return;
+            e.preventDefault();
+            const i = at(e);
+            if (i !== null) this.dotsExtend(i);
+        });
+        const end = () => this.dotsEnd();
+        board.addEventListener('pointerup', end);
+        board.addEventListener('pointercancel', end);
+        if (!Hub._dotsUp) {
+            Hub._dotsUp = true;
+            document.addEventListener('pointerup', () => { if (Hub.arcade.dots) Hub.dotsEnd(); });
+        }
+        this.dotsDraw();
+        const tick = () => {
+            const left = DOTS_SECONDS * 1000 - (Date.now() - Profile.s.arcadeGame.startedAt);
+            clock.textContent = `⏱ ${arcadeClock(left)}`;
+            if (left <= 0 && !d.over) {
+                d.over = true;
+                d.drawing = false;
+                this.stopArcadeTimer();
+                setTimeout(() => this.finishArcadeGame('dots', { score: d.score }), d.busy ? 400 : 0);
+            }
+        };
+        tick();
+        this.arcade.timer = setInterval(tick, 250);
+    },
+
+    newDots() {
+        const d = { grid: [], score: 0, chain: [], drawing: false, busy: false, over: false, cells: [], scoreEl: null, line: null };
+        for (let i = 0; i < DOTS_SIZE * DOTS_SIZE; i++) d.grid.push(Math.floor(Math.random() * DOTS_COLORS));
+        Profile.arcadeProgress('dots', 0);
+        return d;
+    },
+
+    /** Points for a chain: 2 → 1, 3 → 2, 4 → 4, 5 → 7, 6 → 10, 7 → 13, 8 → 16, then +3 a dot. */
+    dotsPoints(n) {
+        const table = { 2: 1, 3: 2, 4: 4, 5: 7, 6: 10, 7: 13, 8: 16 };
+        return n < 2 ? 0 : n <= 8 ? table[n] : table[8] + (n - 8) * 3;
+    },
+
+    dotsAdjacent(a, b) {
+        const S = DOTS_SIZE, ax = a % S, ay = Math.floor(a / S), bx = b % S, by = Math.floor(b / S);
+        return Math.abs(ax - bx) + Math.abs(ay - by) === 1;
+    },
+
+    dotsStart(i) {
+        const d = this.arcade.dots;
+        if (!d || d.over || d.busy) return;
+        d.drawing = true;
+        d.chain = [i];
+        this.dotsDraw();
+    },
+
+    dotsExtend(i) {
+        const d = this.arcade.dots;
+        if (!d || !d.drawing || d.over) return;
+        const chain = d.chain;
+        const last = chain[chain.length - 1];
+        if (i === last) return;
+        // Back over the previous dot undoes the last step.
+        if (chain.length >= 2 && i === chain[chain.length - 2]) { chain.pop(); this.dotsDraw(); return; }
+        if (chain.includes(i) || !this.dotsAdjacent(last, i) || d.grid[i] !== d.grid[chain[0]]) return;
+        chain.push(i);
+        this.dotsDraw();
+    },
+
+    dotsEnd() {
+        const d = this.arcade.dots;
+        if (!d || !d.drawing) return;
+        d.drawing = false;
+        const chain = d.chain;
+        d.chain = [];
+        if (chain.length < 2 || d.over) { this.dotsDraw(); return; }
+        d.score += this.dotsPoints(chain.length);
+        Profile.arcadeProgress('dots', d.score);
+        d.busy = true;
+        for (const i of chain) if (d.cells[i]) d.cells[i].classList.add('pop');
+        this.dotsDraw(chain);
+        setTimeout(() => {
+            if (this.arcade.dots !== d) return;
+            this.dotsDrop(d.grid, chain);
+            d.busy = false;
+            this.dotsDraw();
+        }, 250);
+    },
+
+    /** Removes the chain; each column falls and new dots fill the top. */
+    dotsDrop(grid, chain, rand = Math.random) {
+        const S = DOTS_SIZE, gone = new Set(chain);
+        for (let x = 0; x < S; x++) {
+            const keep = [];
+            for (let y = S - 1; y >= 0; y--) if (!gone.has(y * S + x)) keep.push(grid[y * S + x]);
+            for (let y = S - 1, k = 0; y >= 0; y--, k++) grid[y * S + x] = k < keep.length ? keep[k] : Math.floor(rand() * DOTS_COLORS);
+        }
+    },
+
+    dotsDraw(popping = null) {
+        const d = this.arcade.dots;
+        if (!d) return;
+        d.cells.forEach((cell, i) => {
+            const pop = popping && popping.includes(i);
+            cell.className = `dot-cell dot-c${d.grid[i]}` + (d.chain.includes(i) ? ' selected' : '') + (pop ? ' pop' : '');
+        });
+        if (d.scoreEl) d.scoreEl.textContent = `Score: ${d.score}`;
+        // The line through the chain, in the chain's colour.
+        if (!d.line || !d.wrap) return;
+        while (d.line.firstChild) d.line.removeChild(d.line.firstChild);
+        if (d.chain.length < 2) return;
+        const box = d.wrap.getBoundingClientRect();
+        const pts = d.chain.map(i => {
+            const r = d.cells[i].getBoundingClientRect();
+            return `${r.left - box.left + r.width / 2},${r.top - box.top + r.height / 2}`;
+        }).join(' ');
+        const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+        poly.setAttribute('points', pts);
+        poly.setAttribute('fill', 'none');
+        poly.setAttribute('stroke', DOTS_LINE_COLOURS[d.grid[d.chain[0]]]);
+        poly.setAttribute('stroke-width', '8');
+        poly.setAttribute('stroke-linecap', 'round');
+        poly.setAttribute('stroke-linejoin', 'round');
+        d.line.appendChild(poly);
     },
 
     // -----------------------------------------------------------------------

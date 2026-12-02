@@ -30,7 +30,9 @@ const WIN_CREDITS_PER_DAY = 3;
 const SET_UNLOCK_RATIO = 0.9;
 // Conditions on top of "90% of the previous set" (non-promo cards).
 const SET_UNLOCK_EXTRA = {
-    CC: [{ set: 'EA', ratio: 1 }]
+    CC: [{ set: 'EA', ratio: 1 }],
+    // Triumphant Echoes: 90% of Crystal Canopy and all of Galactic Adventures.
+    TE: [{ set: 'GA', ratio: 1 }]
 };
 // Trading cards with another player (trade.js): what each side pays, once a day,
 // and only cards the player has at least this many normal copies of.
@@ -51,17 +53,21 @@ const MEMORY_BOARD_SIZE = 16;
  *   tetris           by score: 25+ → 5🪙 +1💜 · 13+ → 3🪙, 50% 💜 · 6+ → 2🪙 · less → 1🪙
  * Sundays: every finished game pays at least 1💜, and the best tier pays 2💜.
  */
-const ARCADE_GAMES = ['sorting', 'puzzle', 'tetris', 'candy', 'snake'];
-// The set each mini-game opens with: Candy Crush and Snake come with Crystal Canopy.
-const ARCADE_UNLOCK = { sorting: 'TR', puzzle: 'TR', tetris: 'TR', candy: 'CC', snake: 'CC' };
+const ARCADE_GAMES = ['sorting', 'puzzle', 'tetris', 'candy', 'snake', 'dots'];
+// The set each mini-game opens with: Candy Crush and Snake come with Crystal
+// Canopy, Two Dots with Triumphant Echoes.
+const ARCADE_UNLOCK = { sorting: 'TR', puzzle: 'TR', tetris: 'TR', candy: 'CC', snake: 'CC', dots: 'TE' };
 // Games scored by points (the rest by time).
-const ARCADE_SCORE_GAMES = ['tetris', 'candy', 'snake'];
+const ARCADE_SCORE_GAMES = ['tetris', 'candy', 'snake', 'dots'];
 // Candy Crush (level 3) and Snake (small): only the top tier can pay a gem,
 // 50% of the time, always on Sundays.
 const CANDY_TIERS = [{ from: 4000, credits: 5, gem: 0.5 }, { from: 3000, credits: 3, gem: 0 },
     { from: 2500, credits: 2, gem: 0 }, { from: 0, credits: 1, gem: 0 }];
 const SNAKE_TIERS = [{ from: 22, credits: 5, gem: 0.5 }, { from: 18, credits: 3, gem: 0 },
     { from: 12, credits: 2, gem: 0 }, { from: 0, credits: 1, gem: 0 }];
+// Two Dots (hard: 6 × 6, 5 colours, 2 minutes), the same way.
+const DOTS_TIERS = [{ from: 210, credits: 5, gem: 0.5 }, { from: 160, credits: 3, gem: 0 },
+    { from: 130, credits: 2, gem: 0 }, { from: 0, credits: 1, gem: 0 }];
 const ARCADE_SET = 'TR';
 const ARCADE_TIME_TIERS = [{ upTo: 180, credits: 5, gem: 1 }, { upTo: 300, credits: 3, gem: 0.5 },
     { upTo: 480, credits: 2, gem: 0 }, { upTo: Infinity, credits: 1, gem: 0 }];
@@ -204,9 +210,9 @@ const Profile = {
             memoryGame: null,            // { board, matched, firstFlip, date }
             // Temporal Rift mini-games (sorting, puzzle, tetris): days played,
             // last play date, and the game in progress.
-            arcadeDays: { sorting: {}, puzzle: {}, tetris: {}, candy: {}, snake: {} },
-            arcadeLast: { sorting: null, puzzle: null, tetris: null, candy: null, snake: null },
-            arcadeBest: { sorting: null, puzzle: null, tetris: 0, candy: 0, snake: 0 },  // fastest seconds / top score
+            arcadeDays: { sorting: {}, puzzle: {}, tetris: {}, candy: {}, snake: {}, dots: {} },
+            arcadeLast: { sorting: null, puzzle: null, tetris: null, candy: null, snake: null, dots: null },
+            arcadeBest: { sorting: null, puzzle: null, tetris: 0, candy: 0, snake: 0, dots: 0 },  // fastest seconds / top score
             arcadeGame: null,            // { key, date, startedAt, seed, score }
             drawsTotal: 0,
             purchasesTotal: 0,
@@ -1185,8 +1191,8 @@ const Profile = {
 
     /** The reward for a result: seconds (sorting, puzzle) or score (tetris). */
     arcadeReward(key, value, sunday = isSundayToday(), roll = Math.random()) {
-        if (key === 'candy' || key === 'snake') {
-            const tiers = key === 'candy' ? CANDY_TIERS : SNAKE_TIERS;
+        if (key === 'candy' || key === 'snake' || key === 'dots') {
+            const tiers = key === 'candy' ? CANDY_TIERS : key === 'snake' ? SNAKE_TIERS : DOTS_TIERS;
             const tier = tiers.find(t => value >= t.from);
             const gems = tier.gem > 0 && (sunday || roll < tier.gem) ? 1 : 0;
             return { credits: tier.credits, gems };

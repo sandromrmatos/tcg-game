@@ -120,7 +120,7 @@ async function resolveKnockouts() {
 }
 
 /** "When knocked out" abilities, read while the creature is still on the board. */
-const KNOCKOUT_ABILITIES = ['paperJam', 'cursedGaze', 'umbrellaSnap', 'stormCanopy', 'mindTrap'];
+const KNOCKOUT_ABILITIES = ['paperJam', 'cursedGaze', 'umbrellaSnap', 'stormCanopy', 'mindTrap', 'partingGift'];
 function knockoutAbility(card, side) {
     const id = card && card.data && card.data.abilityEffect;
     if (!KNOCKOUT_ABILITIES.includes(id) || !cardAbilityOn(card, id)) return null;
@@ -148,6 +148,7 @@ async function runKnockoutAbility(id, card, side) {
     const them = gameState[foe];
     AbilityRegistry.noteTriggered(id);
     await Log.say(`${creatureName(card, side)}'s ${card.data.abilityName} activates!`, { kind: 'ability', icon: '✨', pace: 0.6 });
+    if (id === 'partingGift') { await partingGift(card, side); return; }
     if (id === 'paperJam') {
         const n = Math.min(2, them.deck.length);
         if (!n) {
