@@ -56,6 +56,7 @@ const CORE = [
     'src/meta/raids.js',
     'src/meta/daily.js',
     'src/meta/autoteam.js',
+    'src/meta/weekly.js',
     'src/ui/log.js',
     'src/ui/prompt.js',
     'src/ui/sfx.js',

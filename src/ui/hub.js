@@ -81,11 +81,13 @@ const Hub = {
         { id: 'play',       label: '⚔️ Play' },
         { id: 'dex',        label: '📚 Card Dex' },
         { id: 'draw',       label: '🎰 Draw a Card' },
+        { id: 'bonus',      label: '🎁 Bonus Pick' },
         { id: 'store',      label: '🛒 Store' },
         { id: 'missions',   label: '📋 Missions' },
         { id: 'achievements', label: '🏅 Achievements' },
         { id: 'raids',      label: '🐉 Raid Bosses' },
         { id: 'daily',      label: '📅 Daily Challenges' },
+        { id: 'weekly',     label: '🎟️ Weekly Pass' },
         { id: 'trade',      label: '🔄 Trade' },
         { id: 'minigames',  label: '🎮 Mini-games' },
         // The games themselves open from the Mini-games page, not the tab bar.
@@ -214,6 +216,8 @@ const Hub = {
         setBadge('achievements', CardAchievements.claimableCount());
         setBadge('raids', Raids.pendingCount());
         setBadge('daily', Daily.outstandingCount());
+        setBadge('bonus', Profile.bonusPicksLeft());
+        setBadge('weekly', Weekly.claimableCount());
         setBadge('minigames', this.minigameList().filter(g => g.status.canPlay || g.status.active).length);
     },
 
@@ -398,6 +402,8 @@ const Hub = {
             tetris: () => this.renderTetris(),
             candy: () => this.renderCandy(),
             snake: () => this.renderSnake(),
+            bonus: () => this.renderBonus(),
+            weekly: () => this.renderWeekly(),
             dots: () => this.renderDots(),
             collection: () => this.renderCollection(),
             stats: () => this.renderStats(),
@@ -705,6 +711,125 @@ const Hub = {
     // -----------------------------------------------------------------------
     // Draw a Card
     // -----------------------------------------------------------------------
+
+    renderWeekly(error = '') {
+        const host = this.pageHost('weekly');
+        const w = Weekly.current();
+        if (this._weeklyTimer) clearInterval(this._weeklyTimer);
+        host.appendChild(this.pageTitle('🎟️ Weekly Pass',
+            '10 levels, done in order: only the current level counts. Every game counts (AI, raids, daily challenges, online and auto teams) if the deck follows the level\'s rules. "In a row": a loss breaks it, a draw keeps it.'));
+        const clock = h('p', { class: 'weekly-clock', text: `⏳ Resets in ${weeklyTimeLeft()}` });
+        host.appendChild(clock);
+        this._weeklyTimer = setInterval(() => {
+            if (this.page !== 'weekly' || !clock.isConnected) { clearInterval(this._weeklyTimer); return; }
+            if (weekKey() !== w.week) { this.renderWeekly(); return; }
+            clock.textContent = `⏳ Resets in ${weeklyTimeLeft()}`;
+        }, 30000);
+        if (error) host.appendChild(this.notice(error, 'bad'));
+        // Rewards waiting.
+        w.unclaimed.forEach((u, i) => {
+            host.appendChild(h('div', { class: 'panel weekly-claim' },
+                h('span', { text: `🎁 Level ${u.level + 1}: ${Weekly.rewardText(u.level)}` }),
+                h('button', { class: 'btn btn-primary', type: 'button', text: 'Claim', on: { click: async () => {
+                    const res = Weekly.claim(i);
+                    if (res.error) { this.renderWeekly(res.error); return; }
+                    const r = res.reward;
+                    const won = fmtWon(r.credits, r.gems);
+                    if (r.card) {
+                        const rarity = Collection.rarity(r.card.rarity);
+                        await this.dialog({ title: `🎉 ${r.isNew ? 'New card!' : 'Weekly Pass reward!'}`,
+                            message: `${won}, plus ${r.card.name} · ${rarity.icon} ${rarity.name}${r.card.promo ? ' · Promo' : ''}. You now own ${r.quantity}.`,
+                            image: cardImage(r.card.id), buttons: [{ label: 'Awesome!', value: true, kind: 'primary' }] });
+                    } else this.toast(`🎟️ ${won}`, 'gold');
+                    this.renderHeader();
+                    this.renderWeekly();
+                } } })));
+        });
+        const list = h('div', { class: 'weekly-levels' });
+        w.levels.forEach((lv, i) => {
+            const done = i < w.current, now = i === w.current;
+            const pr = now ? Weekly.progressOf(w) : null;
+            const rules = Weekly.twistLabels(lv);
+            list.appendChild(h('div', { class: `panel weekly-level ${done ? 'weekly-done' : now ? 'weekly-now' : 'weekly-locked'}` },
+                h('div', { class: 'weekly-level-head' },
+                    h('span', { class: 'weekly-level-no', text: done ? '✓' : now ? String(i + 1) : '🔒' }),
+                    h('div', { class: 'weekly-level-main' },
+                        h('strong', { text: `Level ${i + 1}: ${Weekly.goalLabel(lv)}` }),
+                        rules.length ? h('ul', { class: 'weekly-rules' }, ...rules.map(t => h('li', { text: t }))) : null,
+                        h('span', { class: 'weekly-reward', text: `Reward: ${Weekly.rewardText(i)}` }))),
+                pr ? h('div', { class: 'raid-progress' }, progressBar(pr.have, pr.need), h('span', { class: 'progress-label', text: `${pr.have}/${pr.need}` })) : null));
+        });
+        if (w.current >= WEEKLY_LEVELS) host.appendChild(this.notice('🏆 Every level done this week! A new pass starts on Monday.', 'good'));
+        host.appendChild(list);
+        // Which saved decks count for the current level.
+        const lv = w.levels[w.current];
+        if (lv && Weekly.deckRules(lv).length) {
+            const decks = Profile.decks();
+            host.appendChild(h('h3', { class: 'weekly-decks-title', text: `Your decks for level ${w.current + 1}` }));
+            host.appendChild(decks.length ? h('ul', { class: 'weekly-decks' }, ...decks.map(d => {
+                const why = Weekly.deckProblems(d.cards, lv);
+                return h('li', { class: why.length ? 'bad' : 'good', text: `${why.length ? '❌' : '✅'} ${d.name}${why.length ? ` — ${why[0]}` : ''}` });
+            })) : h('p', { class: 'page-sub', text: 'No saved decks yet. Build one on the Play tab, or try an auto team.' }));
+        }
+    },
+
+    renderBonus() {
+        const host = this.pageHost('bonus');
+        const b = Profile.bonusPickToday();
+        const left = Profile.bonusPicksLeft();
+        const sunday = isSundayToday();
+        host.appendChild(this.pageTitle('🎁 Bonus Pick',
+            'Every day, three sets of 5 cards from the sets you have unlocked. Pick a set and one of its 5 cards, at random, joins your collection. Free, once a day.' +
+            (sunday ? ' 🎉 Sunday: two picks today. The second can be another set, or the same one again (then from the 4 cards left).' : ' Sundays: two picks.')));
+        const r = this.bonusResult && this.bonusResult.date === b.date ? this.bonusResult : null;
+        if (r) {
+            const c = r.card, rarity = Collection.rarity(c.rarity);
+            host.appendChild(h('div', { class: 'panel card-display bonus-result' },
+                r.isNew ? h('div', { class: 'new-banner', text: '🌟 NEW 🌟' }) : null,
+                h('img', { src: cardImage(c.id), alt: c.name, on: { click: () => this.showCardModal(c) } }),
+                h('div', { class: 'card-info' },
+                    h('h3', { text: c.name }),
+                    h('div', { class: 'rarity', text: `${rarity.icon} ${rarity.name}` }),
+                    h('p', { class: 'quantity', text: `You now own: ${r.quantity}` }))));
+        }
+        host.appendChild(h('p', { class: 'page-sub', text: left
+            ? `${left === 2 ? 'Two picks' : 'One pick'} left today.`
+            : '✅ Done for today. New sets tomorrow!' }));
+        b.sets.forEach((ids, k) => {
+            const remaining = Profile.bonusSetRemaining(k);
+            const grid = h('div', { class: 'bonus-cards' });
+            // Which of the 5 cards were won from this set today.
+            const gone = new Set();
+            for (const p of b.picks) if (p.set === k) { const i = ids.findIndex((id, j) => id === p.cardId && !gone.has(j)); if (i !== -1) gone.add(i); }
+            ids.forEach((id, j) => {
+                const card = getCardData(id), rarity = Collection.rarity(card.rarity);
+                const own = Profile.owned(id);
+                grid.appendChild(h('div', { class: 'bonus-card' + (gone.has(j) ? ' bonus-won' : '') + (own ? '' : ' bonus-unowned'),
+                    title: `${card.name} · ${rarity.name} · you own ${own}`, on: { click: () => this.showCardModal(card) } },
+                    h('img', { src: cardImage(id), alt: card.name, loading: 'lazy' }),
+                    h('span', { class: 'card-rarity', title: rarity.name, text: rarity.icon }),
+                    h('div', { class: 'card-quantity', text: own ? `×${own}` : 'New' }),
+                    gone.has(j) ? h('span', { class: 'bonus-won-mark', text: '✓ Won' }) : null));
+            });
+            const usedHere = b.picks.some(p => p.set === k);
+            host.appendChild(h('div', { class: 'panel bonus-set' + (usedHere ? ' bonus-set-used' : '') },
+                h('div', { class: 'bonus-set-head' },
+                    h('h3', { text: `Set ${k + 1}` }),
+                    h('button', {
+                        class: 'btn btn-primary', type: 'button', disabled: !left || !remaining.length,
+                        text: !left ? (usedHere ? 'Picked' : '—') : usedHere ? `Pick again (${remaining.length} left)` : 'Pick this set',
+                        on: { click: () => {
+                            const res = Profile.bonusPick(k);
+                            if (res.error) { this.toast(res.error, 'warn'); return; }
+                            this.bonusResult = Object.assign({ date: b.date }, res);
+                            this.toast(`🎁 ${res.card.name} joins your collection!`, 'gold');
+                            this.renderPage();
+                            this.renderHeader();
+                        } }
+                    })),
+                grid));
+        });
+    },
 
     renderDraw() {
         const host = this.pageHost('draw');

@@ -26,6 +26,8 @@ async function startGame() {
     // The board was hidden during setup; everything placed is now revealed.
     for (const side of SIDES) {
         for (const card of creaturesInPlay(side)) trackPlayed(side, card.id);
+        const t = gameState.track && gameState.track[side];
+        if (t && gameState[side].active) t.starterId = gameState[side].active.evolutionId;
     }
 
     // A real match remembers who started, for the first/second win rates.

@@ -85,7 +85,9 @@ const AutoTeam = {
             deckOk: ids => rules.every(({ r, def }) => !def.deckCheck || !def.deckCheck(r, ids)),
             rng,
             // Extreme challenges name a card the deck must include: it goes in first.
-            must: (rules.find(x => x.r.id === 'mustInclude') || { r: {} }).r.cardId || null,
+            must: (rules.find(x => x.r.id === 'mustInclude') || { r: {} }).r.cardId ||
+                // Weekly Pass rules that name a card (weekly.js).
+                (rules.map(x => x.def.weeklyMust && x.def.weeklyMust(x.r)).find(Boolean)) || null,
             // "At most N cards of a kind" rules (2-move creatures, move effects):
             // units that would go over are skipped while building.
             caps: rules.map(({ r, def }) => def.cap && def.cap(r)).filter(Boolean)
@@ -93,10 +95,14 @@ const AutoTeam = {
         // Rules that ask for a number of certain cards make those cards likelier picks.
         const twoMin = rules.find(x => x.r.id === 'twoMovesMin');
         const rarity = rules.find(x => x.r.id === 'minRarity');
+        const weeklyPrefer = rules.filter(x => x.def.weeklyPrefer);
         shape.prefer = id => {
             const d = getCardData(id);
-            return !!d && ((twoMin && dailyTwoMoves(d)) || (rarity && d.rarity === rarity.r.rarity));
+            return !!d && ((twoMin && dailyTwoMoves(d)) || (rarity && d.rarity === rarity.r.rarity) ||
+                weeklyPrefer.some(x => x.def.weeklyPrefer(x.r, d)));
         };
+        // A Weekly Pass rule like "most creatures are Mystic" sets the main type.
+        const weeklyType = rules.map(x => x.def.weeklyType && x.def.weeklyType(x.r)).find(Boolean) || null;
 
         // Units the player can field: every stage allowed and owned twice
         // (once under "1 copy of each card"); a single creature needs 1 copy.
@@ -112,14 +118,14 @@ const AutoTeam = {
         // end at that card. Its type, or the type an item/accessory needs,
         // becomes the main type of the typed passes.
         const mustCard = shape.must ? getCardData(shape.must) : null;
-        let mustUnit = null, mustType = null;
+        let mustUnit = null, mustType = weeklyType;
         if (mustCard && isCreature(mustCard)) {
             const find = list => list.find(u => u.ids.includes(shape.must));
             mustUnit = find(usable) || find(anyUsable) || this._cutUnit(mustCard, allowed);
             if (!mustUnit) return null;
-            mustType = mustUnit.type;
+            mustType = weeklyType || mustUnit.type;
         } else if (mustCard) {
-            mustType = TYPE_SPECIFIC_ITEMS[mustCard.itemEffect] ||
+            mustType = weeklyType || TYPE_SPECIFIC_ITEMS[mustCard.itemEffect] ||
                 (isAccessory(mustCard) && mustCard.accessoryType !== 'Any' ? mustCard.accessoryType : null);
         }
 

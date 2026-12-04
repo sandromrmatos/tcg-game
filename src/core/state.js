@@ -369,8 +369,9 @@ function resetGameState() {
 
 function createMatchTrack() {
     return {
-        player: { played: new Set(), attacks: {} },
-        opponent: { played: new Set(), attacks: {} }
+        // retreats, starterId / starterKO: the Weekly Pass's win conditions.
+        player: { played: new Set(), attacks: {}, retreats: 0, starterId: null, starterKO: false },
+        opponent: { played: new Set(), attacks: {}, retreats: 0, starterId: null, starterKO: false }
     };
 }
 

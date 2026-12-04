@@ -97,6 +97,7 @@ async function performRetreat(side, benchIndex) {
     if (!s.bench[benchIndex]) return false;
 
     s.retreatedThisTurn = true;
+    if (gameState.track && gameState.track[side]) gameState.track[side].retreats = (gameState.track[side].retreats || 0) + 1;
     await swapActiveWithBench(side, benchIndex);
 
     // Celestial Blossom (Tulippestus): retreating this turn costs the newcomer 40 HP.

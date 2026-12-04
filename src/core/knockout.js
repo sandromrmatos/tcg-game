@@ -15,6 +15,9 @@
  */
 function discardCreature(side, card) {
     const pile = gameState[side].discardPile;
+    // The Weekly Pass asks whether the starting active creature was knocked out.
+    const t = gameState.track && gameState.track[side];
+    if (t && t.starterId && card.evolutionId === t.starterId) t.starterKO = true;
     // Its accessory goes with it.
     if (card.accessory) {
         pile.push(card.accessory);
@@ -277,6 +280,9 @@ function playerMatchReport(won) {
         played: Array.from(t.played),
         attacks: Object.assign({}, t.attacks),
         survivors: won ? Array.from(cardsStillInPlay('player')) : [],
+        turns: gameState.turnNumber,
+        retreats: t.retreats || 0,
+        starterKO: !!t.starterKO,
         opponentType: opponentDeck ? deckPrimaryType(opponentDeck.cards) : null
     };
 }

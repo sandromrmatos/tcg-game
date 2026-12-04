@@ -646,6 +646,7 @@ const Daily = {
                 st.done = true;
                 day.unclaimed.push({ mode: mode.id, date: day.date });
                 out.completed = true;
+                if (typeof Weekly !== 'undefined') Weekly.note('daily');
                 out.lines.push(`📅 ${mode.name} daily challenge complete! Claim your reward on the Daily Challenges page.`);
             } else {
                 out.lines.push(`📅 ${mode.name} challenge: ${st.streak}/${mode.wins} wins.`);

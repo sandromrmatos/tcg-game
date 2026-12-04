@@ -43,6 +43,8 @@ const GUESS_MIN = 1;
 const GUESS_MAX = 50;
 const MEMORY_IMAGES = ['Floonleef', 'Venomgear', 'Aloebud', 'Babybara', 'Baklavaff', 'Batakaze', 'Dewmo', 'Dodolet'];
 const MEMORY_BOARD_SIZE = 16;
+const BONUS_SETS = 3;            // Bonus Pick: 3 sets of 5 cards a day
+const BONUS_SET_SIZE = 5;
 
 /**
  * The Temporal Rift mini-games (hard mode of the arcade versions). They open
@@ -228,6 +230,8 @@ const Profile = {
             battle: null,                // the game in progress, to resume after a reload (battle-save.js)
             raids: {},                   // bossId -> raid record (see raids.js)
             daily: { date: null, modes: null, unclaimed: [] },  // today's challenges (see daily.js)
+            bonusPick: null,             // today's Bonus Pick: { date, sets: [[5 card ids] x3], picks: [{ set, cardId }] }
+            weekly: null,                // this week's Weekly Pass (see weekly.js)
             trade: { date: null, total: 0 }                     // last trade day and trades made (trade.js)
         };
     },
@@ -331,6 +335,8 @@ const Profile = {
             ? { date: dateOrNull(raw.trade.date), total: int(raw.trade.total) }
             : base.trade;
         s.daily = typeof Daily !== 'undefined' ? Daily.sanitize(raw.daily) : base.daily;
+        s.bonusPick = this.sanitizeBonusPick(raw.bonusPick);
+        s.weekly = typeof Weekly !== 'undefined' ? Weekly.sanitize(raw.weekly) : null;
 
         s.unlockedSets = Object.assign({}, base.unlockedSets);
         if (raw.unlockedSets && typeof raw.unlockedSets === 'object') {
@@ -416,6 +422,9 @@ const Profile = {
                     : null,
                 raid: am.raid && typeof am.raid === 'object' && raidBossById(am.raid.bossId)
                     ? { bossId: am.raid.bossId, types: (Array.isArray(am.raid.types) ? am.raid.types : []).filter(t => RAID_TASK_KEYS.includes(t)) }
+                    : null,
+                weekly: am.weekly && typeof am.weekly === 'object'
+                    ? { week: String(am.weekly.week || ''), level: Math.floor(Number(am.weekly.level) || 0), eligible: !!am.weekly.eligible, oppType: am.weekly.oppType ? String(am.weekly.oppType) : null }
                     : null
             }
             : null;
@@ -528,6 +537,7 @@ const Profile = {
             this._recordResult('loss', { deck: m.deck, opponent: m.opponent, score: '', forfeit: true, wentFirst: m.wentFirst, pvp: m.pvp });
             if (m.raid) Raids.onResult(m.raid, 'loss', { forfeit: true });
             if (m.daily) Daily.onResult(m.daily, 'loss', { forfeit: true });
+            if (typeof Weekly !== 'undefined') Weekly.onMatchEnd(m, this._weeklyGame('loss', '', null, m));
             this.s.activeMatch = null;
             this.bootNotices.push(`Your last game (${m.deck} vs ${m.opponent}) was left unfinished, so it counted as a loss.`);
         }
@@ -663,6 +673,80 @@ const Profile = {
         return this.owned(cardId) + this.ownedFullArt(cardId) + this.ownedShiny(cardId);
     },
 
+    // -----------------------------------------------------------------------
+    // Bonus Pick: each day 3 sets of 5 random cards from the unlocked sets
+    // (owned or not; no promos or Mythicals). Pick a set and one of its 5
+    // cards, at random, joins the collection. Sundays: two picks, the second
+    // from another set, or from the 4 cards left in the same set.
+    // -----------------------------------------------------------------------
+
+    /** Today's Bonus Pick, dealt (and saved) the first time it is looked at. */
+    bonusPickToday() {
+        const today = dayKey();
+        let b = this.s.bonusPick;
+        if (!b || b.date !== today) {
+            const pool = regularSets().filter(s => this.isSetUnlocked(s.id))
+                .flatMap(s => Collection.setCards(s.id)).filter(c => !c.promo && c.rarity < 5);
+            const shuffled = pool.slice();
+            for (let i = shuffled.length - 1; i > 0; i--) { const j = randInt(i + 1); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
+            // 15 different cards when the pool allows, dealt into 3 sets of 5.
+            const ids = shuffled.slice(0, BONUS_SETS * BONUS_SET_SIZE).map(c => c.id);
+            while (ids.length && ids.length < BONUS_SETS * BONUS_SET_SIZE) ids.push(pool[randInt(pool.length)].id);
+            b = this.s.bonusPick = { date: today, sets: [], picks: [] };
+            for (let k = 0; k < BONUS_SETS; k++) b.sets.push(ids.slice(k * BONUS_SET_SIZE, (k + 1) * BONUS_SET_SIZE));
+            this.touch('bonus-new', { immediate: true });
+        }
+        return b;
+    },
+
+    /** Picks allowed today: 2 on Sundays, 1 otherwise. */
+    bonusPicksAllowed() {
+        return isSundayToday() ? 2 : 1;
+    },
+
+    bonusPicksLeft() {
+        if (!this.s) return 0;
+        const b = this.bonusPickToday();
+        return Math.max(0, this.bonusPicksAllowed() - b.picks.length);
+    },
+
+    /** The cards of a set that can still come out of it today (not already drawn from it). */
+    bonusSetRemaining(setIndex) {
+        const b = this.bonusPickToday();
+        const cards = (b.sets[setIndex] || []).slice();
+        for (const p of b.picks) {
+            if (p.set !== setIndex) continue;
+            const at = cards.indexOf(p.cardId);
+            if (at !== -1) cards.splice(at, 1);
+        }
+        return cards;
+    },
+
+    /** Picks a set: one of its remaining cards, at random, is added to the collection. */
+    bonusPick(setIndex, roll = Math.random()) {
+        const b = this.bonusPickToday();
+        if (!b.sets[setIndex]) return { error: 'Unknown set.' };
+        if (this.bonusPicksLeft() <= 0) return { error: isSundayToday() ? 'You have used both picks today. Come back tomorrow!' : 'You have already picked today. Come back tomorrow!' };
+        const left = this.bonusSetRemaining(setIndex);
+        if (!left.length) return { error: 'That set has no cards left.' };
+        const cardId = left[Math.min(left.length - 1, Math.floor(roll * left.length))];
+        b.picks.push({ set: setIndex, cardId });
+        const { isNew, quantity } = this._addCard(cardId);
+        this.checkUnlocks();
+        this.touch('bonus-pick', { immediate: true });
+        return { ok: true, card: getCardData(cardId), isNew, quantity, set: setIndex };
+    },
+
+    sanitizeBonusPick(raw) {
+        if (!raw || typeof raw !== 'object' || typeof raw.date !== 'string' || !Array.isArray(raw.sets)) return null;
+        const sets = raw.sets.slice(0, BONUS_SETS).map(s => (Array.isArray(s) ? s.filter(id => getCardData(id)).slice(0, BONUS_SET_SIZE) : []));
+        if (sets.length !== BONUS_SETS || sets.some(s => !s.length)) return null;
+        const picks = (Array.isArray(raw.picks) ? raw.picks : [])
+            .filter(p => p && Number.isInteger(p.set) && sets[p.set] && sets[p.set].includes(p.cardId))
+            .slice(0, 2).map(p => ({ set: p.set, cardId: p.cardId }));
+        return { date: raw.date, sets, picks };
+    },
+
     _addCard(cardId) {
         const isNew = !this.s.cards[cardId];
         this.s.cards[cardId] = (this.s.cards[cardId] || 0) + 1;
@@ -778,6 +862,7 @@ const Profile = {
         this._spendCredits(1);
         const { isNew, quantity } = this._addCard(card.id);
         this.s.drawsTotal++;
+        if (typeof Weekly !== 'undefined') Weekly.note('draw');
         this.s.drawSet = setId;
         const unlocked = this.checkUnlocks();
         this.touch('draw', { immediate: true });
@@ -980,6 +1065,7 @@ const Profile = {
         const today = dayKey();
         this.s.lastSpinDate = today;
         this.s.wheelDays[today] = true;
+        if (typeof Weekly !== 'undefined') Weekly.note('minigame');
         this.s.minigameResults.wheel = { date: today, credits: seg.credits + bonus, gems: seg.gems };
         this.touch('wheel', { immediate: true });
         return { index, creditsWon: seg.credits + bonus, gemsWon: seg.gems, christmas: bonus };
@@ -1043,6 +1129,7 @@ const Profile = {
         const today = dayKey();
         this.s.lastGuessDate = today;
         this.s.guessDays[today] = true;
+        if (typeof Weekly !== 'undefined') Weekly.note('minigame');
         this.s.minigameResults.guess = { date: today, credits: creditsWon, gems: gemsWon };
         const result = { correct: true, target: game.target, count: game.count, creditsWon, gemsWon };
         this.s.guessGame = null;
@@ -1125,6 +1212,7 @@ const Profile = {
         const today = dayKey();
         this.s.lastMemoryDate = today;
         this.s.memoryDays[today] = true;
+        if (typeof Weekly !== 'undefined') Weekly.note('minigame');
         this.s.minigameResults.memory = { date: today, credits: creditsWon, gems: gemsWon };
         this.s.memoryGame = null;
         this.touch('memory', { immediate: true });
@@ -1226,6 +1314,7 @@ const Profile = {
         if (ARCADE_SCORE_GAMES.includes(key)) this.s.arcadeBest[key] = Math.max(this.s.arcadeBest[key] || 0, value);
         else if (!this.s.arcadeBest[key] || value < this.s.arcadeBest[key]) this.s.arcadeBest[key] = value;
         this.s.minigameResults[key] = { date: today, credits: reward.credits, gems: reward.gems };
+        if (typeof Weekly !== 'undefined') Weekly.note('minigame');
         this.s.arcadeGame = null;
         this.touch('arcade', { immediate: true });
         return { ok: true, value, creditsWon: reward.credits, gemsWon: reward.gems };
@@ -1366,6 +1455,7 @@ const Profile = {
             daily: daily ? { mode: daily.mode, date: daily.date } : null,
             raid: raid ? { bossId: raid.bossId, types: (raid.types || []).slice() } : null
         };
+        if (typeof Weekly !== 'undefined') Weekly.onMatchStart(this.s.activeMatch);
         // Immediate: closing the page mid-game must still count as a loss.
         this.touch('match-start', { immediate: true });
     },
@@ -1427,8 +1517,28 @@ const Profile = {
             if (daily.lines.length) reward.message += '\n' + daily.lines.join('\n');
             reward.daily = daily;
         }
+        if (typeof Weekly !== 'undefined') {
+            const lines = Weekly.onMatchEnd(m, this._weeklyGame(result, score, report, m));
+            if (lines.length) reward.message += '\n' + lines.join('\n');
+        }
         this.touch('match-end', { immediate: true });
         return reward;
+    },
+
+    /** What the Weekly Pass needs to know about a finished game. */
+    _weeklyGame(result, score, report, m) {
+        const [mine, theirs] = String(score || '').split('-').map(Number);
+        const rep = report || {};
+        return {
+            result,
+            conceded: Number.isFinite(theirs) ? theirs : 3,
+            turns: rep.turns || (typeof gameState !== 'undefined' ? gameState.turnNumber : 99),
+            survivors: (rep.survivors || []).length,
+            starterKO: !!rep.starterKO,
+            retreats: rep.retreats || 0,
+            gearPlayed: (rep.played || []).some(id => { const d = getCardData(id); return d && !isCreature(d); }),
+            wentFirst: m.wentFirst
+        };
     },
 
     /** The player left a running match: it counts as a loss. Attacks made still count. */
@@ -1441,6 +1551,7 @@ const Profile = {
         this._recordResult('loss', { deck: m.deck, opponent: m.opponent, score: '', forfeit: true, wentFirst: m.wentFirst, pvp: m.pvp });
         if (m.raid) Raids.onResult(m.raid, 'loss', { forfeit: true });
         if (m.daily) Daily.onResult(m.daily, 'loss', { forfeit: true });
+        if (typeof Weekly !== 'undefined') Weekly.onMatchEnd(m, this._weeklyGame('loss', '', report, m));
         if (report && !m.pvp) this.recordCardAchievements(Object.assign({}, report, { won: false, survivors: [] }));
         this.touch('match-end', { immediate: true });
     },
