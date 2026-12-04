@@ -50,7 +50,7 @@ const MEMORY_BOARD_SIZE = 16;
  *   sorting          by time: under 0:40 → 5🪙 +1💜 · 1:00 → 3🪙, 50% 💜 · 1:15 → 2🪙 · slower → 1🪙
  *   puzzle           by time: up to 3:00 → 5🪙 +1💜 · 5:00 → 3🪙, 50% 💜 ·
  *                    8:00 → 2🪙 · slower → 1🪙
- *   tetris           by score: 25+ → 5🪙 +1💜 · 13+ → 3🪙, 50% 💜 · 6+ → 2🪙 · less → 1🪙
+ *   tetris           by score: 28+ → 5🪙 +1💜 · 13+ → 3🪙, 50% 💜 · 6+ → 2🪙 · less → 1🪙
  * Sundays: every finished game pays at least 1💜, and the best tier pays 2💜.
  */
 const ARCADE_GAMES = ['sorting', 'puzzle', 'tetris', 'candy', 'snake', 'dots'];
@@ -61,8 +61,8 @@ const ARCADE_UNLOCK = { sorting: 'TR', puzzle: 'TR', tetris: 'TR', candy: 'CC', 
 const ARCADE_SCORE_GAMES = ['tetris', 'candy', 'snake', 'dots'];
 // Candy Crush (level 3) and Snake (small): only the top tier can pay a gem,
 // 50% of the time, always on Sundays.
-const CANDY_TIERS = [{ from: 4000, credits: 5, gem: 0.5 }, { from: 3000, credits: 3, gem: 0 },
-    { from: 2500, credits: 2, gem: 0 }, { from: 0, credits: 1, gem: 0 }];
+const CANDY_TIERS = [{ from: 5500, credits: 5, gem: 0.5 }, { from: 5000, credits: 3, gem: 0 },
+    { from: 4500, credits: 2, gem: 0 }, { from: 0, credits: 1, gem: 0 }];
 const SNAKE_TIERS = [{ from: 22, credits: 5, gem: 0.5 }, { from: 18, credits: 3, gem: 0 },
     { from: 12, credits: 2, gem: 0 }, { from: 0, credits: 1, gem: 0 }];
 // Two Dots (hard: 6 × 6, 5 colours, 2 minutes), the same way.
@@ -74,7 +74,7 @@ const ARCADE_TIME_TIERS = [{ upTo: 180, credits: 5, gem: 1 }, { upTo: 300, credi
 // Creature Sorting is quicker: under 40 seconds is the best tier (whole seconds, so 39 is the last).
 const SORTING_TIME_TIERS = [{ upTo: 39, credits: 5, gem: 1 }, { upTo: 60, credits: 3, gem: 0.5 },
     { upTo: 75, credits: 2, gem: 0 }, { upTo: Infinity, credits: 1, gem: 0 }];
-const ARCADE_SCORE_TIERS = [{ from: 25, credits: 5, gem: 1 }, { from: 13, credits: 3, gem: 0.5 },
+const ARCADE_SCORE_TIERS = [{ from: 28, credits: 5, gem: 1 }, { from: 13, credits: 3, gem: 0.5 },
     { from: 6, credits: 2, gem: 0 }, { from: 0, credits: 1, gem: 0 }];
 
 const RARITIES = {

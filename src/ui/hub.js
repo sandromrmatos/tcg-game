@@ -1106,7 +1106,15 @@ const Hub = {
                         h('span', { class: 'raid-type', dataset: { type: getCardType(card) }, text: `${getCardType(card)} · ${card.stage}` })),
                     h('div', { class: 'raid-progress' }, progressBar(st.done, st.total),
                         h('span', { class: 'progress-label', text: `${st.done}/${st.total} tasks` })),
-                    tasks,
+                    // The task list is folded away; tap to show it. It stays open across re-renders.
+                    (() => {
+                        this.raidOpen = this.raidOpen || {};
+                        const fold = h('details', { class: 'raid-tasks-fold' },
+                            h('summary', { text: `📋 Tasks (${st.done}/${st.total} done)` }), tasks);
+                        fold.open = !!this.raidOpen[boss.id];
+                        fold.addEventListener('toggle', () => { this.raidOpen[boss.id] = fold.open; });
+                        return fold;
+                    })(),
                     h('p', { class: 'raid-reward', text: reward }),
                     h('p', { class: 'raid-record', text:
                         `Record: ${rec.won} won · ${rec.lost} lost · ${rec.drawn} drawn · best streak ${rec.bestStreak}` }),

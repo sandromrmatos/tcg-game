@@ -386,7 +386,9 @@ const Raids = {
     /**
      * A fresh random deck for a boss.
      * @param {object} boss from bosses() / find()
-     * @param {object} [opts] { isSetOpen(setId) → bool, rng }
+     * @param {object} [opts] { isSetOpen(setId) → bool, rng, variety }
+     *   variety (daily challenges): any line can fill the deck, a proven
+     *   strong one only `variety` times as likely as an unlisted one.
      * @returns {{name, type, cards, energyTypes, fullArt, mainType, bossId}|null}
      */
     generateDeck(boss, opts = {}) {
@@ -410,17 +412,17 @@ const Raids = {
             for (const t of options) if ((roll -= RAID_TYPE_WEIGHTS[t] || 1) < 0) return t;
             return options[options.length - 1];
         };
-        for (const strongOnly of [true, false]) {
+        for (const strongOnly of opts.variety ? [false] : [true, false]) {
             for (let attempt = 0; attempt < 60; attempt++) {
                 const mainType = pickType();
-                const deck = this._tryBuild(card, mainType, { isSetOpen, rng, strongOnly });
+                const deck = this._tryBuild(card, mainType, { isSetOpen, rng, strongOnly, variety: opts.variety });
                 if (deck) return Object.assign(deck, { bossId: boss.id }, boss.mythical ? { fullArt: {}, name: `Mythical Raid: ${card.name}` } : {});
             }
         }
         return null;
     },
 
-    _tryBuild(bossCard, mainType, { isSetOpen, rng, strongOnly }) {
+    _tryBuild(bossCard, mainType, { isSetOpen, rng, strongOnly, variety = 0 }) {
         // Promo stages stay out, unless the boss itself is a promo (Cryostone,
         // Sushimi): then its own line is the deck's core.
         const family = raidBossLine(bossCard).filter(c => !raidIsPromo(c) || raidIsPromo(bossCard));
@@ -434,6 +436,8 @@ const Raids = {
 
         const pool = this.units().filter(u =>
             !u.promo &&
+            // Mythical cards only come with their own Mythical raid boss.
+            !u.sets.includes('MY') &&
             !u.ids.some(id => familyIds.has(id)) &&
             u.sets.every(isSetOpen) &&
             (strongOnly ? u.strong : true) &&
@@ -443,7 +447,8 @@ const Raids = {
         // Weighted draw without replacement: the better a line did in the
         // simulation, the likelier it is picked (a 79% line is about 12 times
         // as likely as a 51% one). Unlisted lines are a last resort.
-        const weight = u => (u.strong ? Math.pow(Math.max(2, u.score - 40), 2) : 4);
+        // With `variety` the odds are much flatter, so rarely used lines turn up too.
+        const weight = variety ? (u => (u.strong ? variety : 1)) : (u => (u.strong ? Math.pow(Math.max(2, u.score - 40), 2) : 4));
         const left = pool.slice();
         const singles = [];
         while (creatureSlots > 0 && left.length) {
@@ -487,6 +492,14 @@ const Raids = {
                 if (items.filter(x => x === id).length < MAX_COPIES) items.push(id);
             }
         };
+        if (variety) {
+            // Daily challenges: one Card Draw, then any item or accessory of
+            // the open sets that can work in this deck (raidItemFits).
+            addItem(RAID_DRAW_ITEM, 1);
+            const pool = cardDatabase.filter(d => (isItem(d) || isAccessory(d)) && isSetOpen(d.set) && raidItemFits(d, creatureData));
+            for (const d of rng.shuffle(pool.slice())) addItem(d.id, 1 + rng.int(2));
+            if (items.length < itemSlots) addItem(RAID_DRAW_ITEM, 1);
+        }
         addItem(RAID_DRAW_ITEM, 2);
         const needsOf = id => TYPE_SPECIFIC_ITEMS[getCardData(id).itemEffect];
         const typed = RAID_ITEMS.filter(id => id !== RAID_DRAW_ITEM && itemOk(id) && (
@@ -514,6 +527,36 @@ const Raids = {
         };
     }
 };
+
+/**
+ * Can this item or accessory do anything in a deck with these creatures?
+ * Type items need their type; accessories need a creature they fit;
+ * Triumphant Echoes cards need Victory Peers (Summit Tonic a Stage 3 one,
+ * Echo Battery one with an ability); Vulpite needs the Vulpetta line.
+ */
+function raidItemFits(data, creatures) {
+    const types = new Set(creatures.map(getCardType));
+    const peers = creatures.filter(c => c.victoryPeer);
+    const need = TYPE_SPECIFIC_ITEMS[data.itemEffect];
+    if (need && !types.has(need)) return false;
+    if (isAccessory(data)) {
+        const pool = data.victoryPeerOnly ? peers : creatures;
+        const fits = pool.filter(c => data.accessoryType === 'Any' || getCardType(c) === data.accessoryType);
+        if (data.accessoryEffect === 'echoBattery') return fits.some(c => !!c.abilityEffect);
+        // Evo Guard only helps a creature while it is a Stage 1.
+        if (data.accessoryEffect === 'evoGuard') return fits.some(c => c.stage === 'Stage 1');
+        return fits.length > 0;
+    }
+    switch (data.itemEffect) {
+        case 'vulpite': return creatures.some(c => c.name === 'Vulpetta');
+        case 'summitTonic': return peers.some(c => c.stage === 'Stage 3');
+        case 'fullHouse': return peers.length >= 8;   // a bench of 3 Victory Peers needs plenty of them
+        case 'echoSpark': case 'peerSwap': case 'freshStart': case 'peerScout': case 'rallyHorn':
+            return peers.length >= 4;
+        case 'mysticScroll': return creatures.some(c => getCardType(c) === 'Mystic' && c.stage === 'Stage 1');
+        default: return true;
+    }
+}
 
 /** Promo cards never go into a boss deck. Reads the collection data directly,
  *  so it also works on the test pages, where Collection.init never runs. */

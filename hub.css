@@ -792,6 +792,8 @@
 .raid-type[data-type="Neutral"] { color: #e0e4e8; background: rgba(141, 152, 165, 0.25); }
 .raid-progress { display: flex; align-items: center; gap: 8px; }
 .raid-progress .progress-track { flex: 1; }
+.raid-tasks-fold > summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--text-dim); padding: 4px 0; user-select: none; }
+.raid-tasks-fold[open] > summary { margin-bottom: 4px; }
 .raid-tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .raid-tasks li { display: flex; gap: 7px; align-items: baseline; color: var(--text-dim); }
 .raid-tasks li.done { color: var(--text); }

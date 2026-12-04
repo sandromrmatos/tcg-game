@@ -39,6 +39,12 @@ const DAILY_CARD_ODDS = [{ rarity: 2, weight: 28 }, { rarity: 3, weight: 13 }, {
 
 const DAILY_MAX_ITEMS = 3;
 
+// The AI decks: how often the featured creature is one of the proven strong
+// lines (otherwise any creature of an unlocked set), and how much more likely
+// a strong line is than any other to fill the rest of the deck.
+const DAILY_STRONG_LEADER = { easy: 0.15, medium: 0.3, hard: 0.5, extreme: 0.65 };
+const DAILY_VARIETY = { easy: 2, medium: 3, hard: 5, extreme: 8 };
+
 /** A small seeded generator with the same shape as Rng, for the day's challenges. */
 function dailyRng(seedText) {
     let s = 0x811c9dc5;
@@ -524,20 +530,32 @@ const Daily = {
         return stage1 && total + Math.min(items, itemCap) >= DECK_SIZE;
     },
 
-    /** The AI deck for a mode: a raid-style deck around a strong line. Harder modes get stronger leaders. */
+    /**
+     * The AI deck for a mode: a raid-style deck around a featured creature.
+     * Any creature of an unlocked set can be featured (promos too, not the
+     * Mythicals), however little used. Harder modes more often feature one of
+     * the proven strong lines (DAILY_STRONG_LEADER), and their decks lean more
+     * on strong lines (DAILY_VARIETY); the rest of the deck can still be any
+     * line of the open sets.
+     */
     _makeDeck(modeId, rng, usedLeaders) {
         const open = setId => Profile.isSetUnlocked(setId);
-        const leaders = Object.entries(typeof RAID_STRONG_CARDS !== 'undefined' ? RAID_STRONG_CARDS : {})
+        const strongIds = typeof RAID_STRONG_CARDS !== 'undefined' ? RAID_STRONG_CARDS : {};
+        const strong = Object.entries(strongIds)
             .map(([id, score]) => ({ card: getCardData(id), score }))
             .filter(l => l.card && isCreature(l.card) && open(l.card.set) && !raidIsPromo(l.card))
             .sort((a, b) => b.score - a.score);
         const share = modeId === 'extreme' ? 1 / 4 : modeId === 'hard' ? 1 / 3 : modeId === 'medium' ? 2 / 3 : 1;
-        let pool = leaders.slice(0, Math.max(3, Math.ceil(leaders.length * share)));
-        const fresh = pool.filter(l => !usedLeaders.has(l.card.id));
-        if (fresh.length) pool = fresh;
-        rng.shuffle(pool);
-        for (const leader of pool) {
-            const deck = Raids.generateDeck({ id: 'daily', card: leader.card }, { rng, isSetOpen: open });
+        const strongPool = strong.slice(0, Math.max(3, Math.ceil(strong.length * share)));
+        const anyPool = cardDatabase.filter(c => isCreature(c) && c.set !== 'MY' && c.rarity < 5 && open(c.set))
+            .map(card => ({ card, score: 0 }));
+        const fresh = list => { const f = list.filter(l => !usedLeaders.has(l.card.id)); return f.length ? f : list; };
+        const first = rng.float() < (DAILY_STRONG_LEADER[modeId] || 0) ? strongPool : anyPool;
+        const second = first === strongPool ? anyPool : strongPool;
+        // The chosen pool first; if no deck can be built around any of it, the other.
+        const pool = rng.shuffle(fresh(first).slice()).concat(rng.shuffle(fresh(second).slice()));
+        for (const leader of pool.slice(0, 80)) {
+            const deck = Raids.generateDeck({ id: 'daily', card: leader.card }, { rng, isSetOpen: open, variety: DAILY_VARIETY[modeId] || 3 });
             if (!deck) continue;
             const mode = this.mode(modeId);
             return {
