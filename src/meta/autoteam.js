@@ -283,7 +283,10 @@ const AutoTeam = {
             const d = getCardData(id);
             if (!d || !(isItem(d) || isAccessory(d)) || !allowed(d) || this.copies(id) < 1) return false;
             const needs = needsOf(d);
-            return !needs || present.has(needs);
+            if (needs && !present.has(needs)) return false;
+            // Items that need certain creatures (Vulpite needs Vulpetta, the
+            // Triumphant Echoes cards Victory Peers): only if the team has them.
+            return typeof raidItemFits !== 'function' || raidItemFits(d, creatureData);
         };
         const owned = cardDatabase.filter(d => (isItem(d) || isAccessory(d)) && ok(d.id)).map(d => d.id);
         const typed = owned.filter(id => isItem(getCardData(id)) && (needsOf(getCardData(id)) === mainType ||

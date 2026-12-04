@@ -423,7 +423,9 @@ const Daily = {
         const typeOk = card => {
             const needs = TYPE_SPECIFIC_ITEMS[card.itemEffect] ||
                 (isAccessory(card) && card.accessoryType && card.accessoryType !== 'Any' ? card.accessoryType : null);
-            return !needs || creatures.some(c => getCardType(c) === needs);
+            if (needs && !creatures.some(c => getCardType(c) === needs)) return false;
+            // Vulpite, the Victory Peer cards...: only if such creatures can join.
+            return typeof raidItemFits !== 'function' || isCreature(card) || raidItemFits(card, creatures);
         };
         const pool = cardDatabase.filter(c => ok(c) && (isCreature(c) ? lineOk(c) : typeOk(c)));
         const card = rng.pick(pool);
