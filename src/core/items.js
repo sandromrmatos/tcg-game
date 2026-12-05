@@ -600,8 +600,31 @@ async function accessoriesOnTurnStart(side) {
     }
 }
 
+/**
+ * Would this accessory do anything for this creature? The AI only attaches
+ * one where it helps (Core Stabilizer, for one, only costs HP otherwise).
+ */
+function aiAccessoryHelps(acc, creature) {
+    acc = acc && acc.data ? acc.data : acc;
+    const c = creature && creature.data ? creature.data : creature;
+    if (!acc || !c) return false;
+    switch (acc.accessoryEffect) {
+        case 'coreStabilizer': return movesOf(c).some(m => (m.cost || '').length >= 3 && (m.cost || '').includes('N')) &&
+            remainingHp(creature) > 40;
+        case 'evoGuard': return c.stage === 'Stage 1';
+        case 'windFeather': return retreatCost(creature) > 0;
+        case 'mechanicToolkit': return !!c.abilityEffect;
+        case 'stormPendant': return movesOf(c).some(m => m.effect);
+        case 'neutralElixir': return true;
+        default: return true;
+    }
+}
+
 /** Which creature the AI puts an accessory on. */
 function aiAccessoryTarget(acc, candidates) {
+    // Called with the hand card or its data.
+    acc = acc && acc.data ? acc.data : acc;
+    candidates = candidates.filter(e => aiAccessoryHelps(acc, e.card)).length ? candidates.filter(e => aiAccessoryHelps(acc, e.card)) : candidates;
     const score = entry => {
         const c = entry.card;
         let s = remainingHp(c) + (entry.location === 'active' ? 40 : 0);

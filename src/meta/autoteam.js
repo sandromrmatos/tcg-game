@@ -146,14 +146,33 @@ const AutoTeam = {
         // every evolution's earlier stage is in the deck.
         // Last, for a collection of mostly single copies: 1 copy of everything,
         // the way "1 copy of each card" builds (it breaks no rule).
-        const passes = [{ strongOnly: true }, { strongOnly: false }, { mixed: true }, { mixed: true, loose: true, tries: 150 }];
-        if (shape.per > 1) passes.push({ mixed: true, loose: true, single: true, tries: 150 });
+        // Before mixing every type: two energy types (a "dual" team), since each
+        // turn's energy is rolled from the deck's types and more types means
+        // more turns with the wrong one. A mixed team is the last resort, and
+        // then the one needing the fewest energy types of a few tries is used.
+        const passes = [{ strongOnly: true }, { strongOnly: false }, { dual: true, strongOnly: true }, { dual: true },
+            { loose: true }, { dual: true, loose: true, tries: 80 },
+            { mixed: true, best: 8 }, { mixed: true, loose: true, tries: 150, best: 8 }];
+        if (shape.per > 1) passes.push({ mixed: true, loose: true, single: true, tries: 150, best: 8 });
+        const energyTypes = ENERGY_TYPES.filter(t => t !== 'Neutral');
+        const mustEnergy = mustUnit ? [...mustUnit.energy] : [];
         for (const pass of passes) {
+            let best = null, found = 0;
             for (let attempt = 0; attempt < (pass.tries || 60); attempt++) {
-                const mainType = pass.mixed || !types.length ? null
+                let mainType = pass.mixed || pass.dual || !types.length ? null
                     : (mustType && types.includes(mustType) ? mustType : pickType());
+                // Dual: two energy types, one of them the must-include card's type when it has one.
+                let pair = null;
+                if (pass.dual) {
+                    const first = mustType && energyTypes.includes(mustType) ? mustType : (mustEnergy[0] || rng.pick(energyTypes));
+                    const second = mustEnergy.find(t => t !== first) || rng.pick(energyTypes.filter(t => t !== first));
+                    pair = [first, second];
+                    if (mustEnergy.some(t => !pair.includes(t))) continue;
+                }
                 const from = pass.loose ? anyUsable : usable;
-                const pool = from.filter(u => (pass.mixed || fits(u, mainType)) && (!pass.strongOnly || u.strong));
+                const pool = from.filter(u => (pass.mixed ||
+                    (pair ? (pair.includes(u.type) || u.type === 'Neutral') && [...u.energy].every(t => pair.includes(t)) : fits(u, mainType))) &&
+                    (!pass.strongOnly || u.strong));
                 // The must-include creature's unit always takes part, whatever the pass.
                 if (mustUnit && !pool.some(u => u.ids.includes(shape.must))) pool.push(mustUnit);
                 // A must-include item or accessory for one type brings a creature of that type.
@@ -166,8 +185,13 @@ const AutoTeam = {
                 if (!pool.length) continue;
                 const deck = this._tryBuild(pool, mainType, Object.assign({}, shape, { loose: !!pass.loose, forceUnit },
                     pass.single ? { per: 1, single: true } : {}));
-                if (deck) return deck;
+                if (!deck) continue;
+                if (!pass.best) return deck;
+                // Mixed: keep the deck needing the fewest energy types.
+                if (!best || deck.energyTypes.length < best.energyTypes.length) best = deck;
+                if (++found >= pass.best || best.energyTypes.length <= 2) break;
             }
+            if (best) return best;
         }
         return null;
     },
@@ -314,7 +338,10 @@ const AutoTeam = {
 
         const usedTypes = new Set(creatureData.flatMap(d => [...energyTypesUsedBy(d)]));
         const energyTypes = mainType && mainType !== 'Neutral' ? [mainType]
-            : (!mainType && usedTypes.size ? ENERGY_TYPES.filter(t => usedTypes.has(t)) : ENERGY_TYPES.slice());
+            : (!mainType && usedTypes.size ? ENERGY_TYPES.filter(t => usedTypes.has(t)) : null)
+            // Moves that only ask for Neutral energy take any type, so one type is
+            // enough: the most common creature type in the team, or any.
+            || [ENERGY_TYPES.find(t => t === deckPrimaryType(cards)) || rng.pick(ENERGY_TYPES)];
         if (!validateDeck(cards).valid) return null;
         // 2 of every stage, as in the AI decks; under "1 copy of each card", 1 of every stage.
         if (single || loose ? deckWarnings(cards).length : presetCompositionProblems(cards).length) return null;

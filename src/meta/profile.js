@@ -52,7 +52,7 @@ const BONUS_SET_SIZE = 5;
  *   sorting          by time: under 0:40 → 5🪙 +1💜 · 1:00 → 3🪙, 50% 💜 · 1:15 → 2🪙 · slower → 1🪙
  *   puzzle           by time: up to 3:00 → 5🪙 +1💜 · 5:00 → 3🪙, 50% 💜 ·
  *                    8:00 → 2🪙 · slower → 1🪙
- *   tetris           by score: 28+ → 5🪙 +1💜 · 13+ → 3🪙, 50% 💜 · 6+ → 2🪙 · less → 1🪙
+ *   tetris           by score: 28+ → 5🪙 +1💜 · 20+ → 3🪙, 50% 💜 · 13+ → 2🪙 · 12 or less → 1🪙
  * Sundays: every finished game pays at least 1💜, and the best tier pays 2💜.
  */
 const ARCADE_GAMES = ['sorting', 'puzzle', 'tetris', 'candy', 'snake', 'dots'];
@@ -76,8 +76,8 @@ const ARCADE_TIME_TIERS = [{ upTo: 180, credits: 5, gem: 1 }, { upTo: 300, credi
 // Creature Sorting is quicker: under 40 seconds is the best tier (whole seconds, so 39 is the last).
 const SORTING_TIME_TIERS = [{ upTo: 39, credits: 5, gem: 1 }, { upTo: 60, credits: 3, gem: 0.5 },
     { upTo: 75, credits: 2, gem: 0 }, { upTo: Infinity, credits: 1, gem: 0 }];
-const ARCADE_SCORE_TIERS = [{ from: 28, credits: 5, gem: 1 }, { from: 13, credits: 3, gem: 0.5 },
-    { from: 6, credits: 2, gem: 0 }, { from: 0, credits: 1, gem: 0 }];
+const ARCADE_SCORE_TIERS = [{ from: 28, credits: 5, gem: 1 }, { from: 20, credits: 3, gem: 0.5 },
+    { from: 13, credits: 2, gem: 0 }, { from: 0, credits: 1, gem: 0 }];
 
 const RARITIES = {
     1: { name: 'Common',   icon: '🟢', color: '#90EE90', cost: 1 },

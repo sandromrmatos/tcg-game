@@ -45,7 +45,7 @@ Object.assign(Hub, {
             rules: 'Tap a piece, then the spot where it belongs. Finish in 3:00 for 5 credits and a gem, 5:00 for 3 credits and maybe a gem, 8:00 for 2 credits, or slower for 1.' },
         tetris: { icon: '🧱', name: 'Tetris', page: 'tetris',
             about: 'Hard mode: clear lines as the blocks speed up. 28 lines or more guarantees a gem.',
-            rules: 'Each cleared line is 1 point. 28+ points: 5 credits and a gem. 13+: 3 credits and maybe a gem. 6+: 2 credits. Less: 1 credit.' },
+            rules: 'Each cleared line is 1 point. 28+ points: 5 credits and a gem. 20+: 3 credits and maybe a gem. 13+: 2 credits. 12 or less: 1 credit.' },
         // Crystal Canopy
         candy: { icon: '🍬', name: 'Candy Crush', page: 'candy', exactSunday: true,
             about: 'Level 3: swap candies to match 3 or more in 3 minutes on a 9×9 board, around blocked corners and cracked rocks.',

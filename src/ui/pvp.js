@@ -247,6 +247,20 @@ const PvPNet = {
 // The game in progress
 // ---------------------------------------------------------------------------
 
+/** This player's online record: { played, won }. */
+function pvpRecord() {
+    const r = typeof Profile !== 'undefined' && Profile.s && Profile.s.stats && Profile.s.stats.pvp;
+    return { played: r ? Math.max(0, Math.floor(r.played || 0)) : 0, won: r ? Math.max(0, Math.floor(r.won || 0)) : 0 };
+}
+
+/** "12 games · 58% won" (or "first online game") from a record the other device sent. */
+function pvpRecordText(rec) {
+    const played = rec ? Math.max(0, Math.floor(Number(rec.played) || 0)) : 0;
+    const won = rec ? Math.min(played, Math.max(0, Math.floor(Number(rec.won) || 0))) : 0;
+    if (!played) return 'first online game';
+    return `${played} game${played === 1 ? '' : 's'} · ${Math.round(100 * won / played)}% won`;
+}
+
 const PvP = {
     active: false,
     role: null,                  // 'host' | 'guest'
@@ -322,7 +336,11 @@ const PvP = {
         if (typeof Profile !== 'undefined' && Profile.s) Profile.startMatch(o.deckName, this.opponentName, { pvp: true });
 
         const nameEl = document.querySelector('.hud-side[data-player="opponent"] .hud-name');
-        if (nameEl) nameEl.textContent = `🌐 ${this.opponentName}`;
+        let theirStats = null;
+        try { theirStats = o.theirs.stats ? JSON.parse(o.theirs.stats) : null; } catch (e) { theirStats = null; }
+        if (nameEl) nameEl.textContent = `🌐 ${this.opponentName} · ${pvpRecordText(theirStats)}`;
+        const myEl = document.querySelector('.hud-side[data-player="player"] .hud-name');
+        if (myEl) myEl.textContent = `${PvPLobby && PvPLobby.name ? PvPLobby.name() : 'You'} · ${pvpRecordText(pvpRecord())}`;
 
         this.transport.listen(msg => this._receive(msg));
         this.setupDeadline = Date.now() + PVP_SETUP_SECONDS * 1000;
@@ -798,6 +816,8 @@ const PvP = {
         DeckLibrary.clearPvpDeck();
         const nameEl = document.querySelector('.hud-side[data-player="opponent"] .hud-name');
         if (nameEl) nameEl.textContent = 'Opponent';
+        const myEl = document.querySelector('.hud-side[data-player="player"] .hud-name');
+        if (myEl) myEl.textContent = 'You';
         this.active = false;
         this.role = null;
         this.inbox = new Map();
@@ -900,6 +920,8 @@ const PvPLobby = {
         return {
             name: this.setName(document.getElementById('pvp-name') ? document.getElementById('pvp-name').value : this.name()),
             v: PvP.version(),
+            // Online record, shown next to the name on the other device.
+            stats: JSON.stringify(pvpRecord()),
             deck: JSON.stringify({ name: deck.name, cards: deck.cards, energyTypes: deck.energyTypes, fullArt: deck.fullArt || {}, shiny: deck.shiny || {} })
         };
     },

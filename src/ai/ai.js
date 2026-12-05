@@ -135,10 +135,13 @@ async function aiPlayItem(side) {
 /** One accessory a turn, on the creature it helps most. */
 async function aiPlayAccessory(side) {
     if (!AccessoryRegistry.sideCanAttach(side).ok) return;
-    const options = gameState[side].hand.filter(c => isAccessory(c.data) && AccessoryRegistry.canUse(c, side).ok);
+    // Only an accessory that helps one of the creatures it fits (aiAccessoryHelps).
+    const options = gameState[side].hand.filter(c => isAccessory(c.data) && AccessoryRegistry.canUse(c, side).ok &&
+        AccessoryRegistry.targets(c, side).some(t => aiAccessoryHelps(c, t.card)));
     if (options.length === 0) return;
     const card = options[0];
-    await AccessoryRegistry.attach(card, side);
+    const target = aiAccessoryTarget(card, AccessoryRegistry.targets(card, side).filter(t => aiAccessoryHelps(card, t.card)));
+    await AccessoryRegistry.attach(card, side, target);
     await Log.aiPause(side, 0.5);
 }
 
