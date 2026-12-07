@@ -750,13 +750,16 @@ const Hub = {
             const done = i < w.current, now = i === w.current;
             const pr = now ? Weekly.progressOf(w) : null;
             const rules = Weekly.twistLabels(lv);
-            list.appendChild(h('div', { class: `panel weekly-level ${done ? 'weekly-done' : now ? 'weekly-now' : 'weekly-locked'}` },
+            list.appendChild(h('div', { class: `panel weekly-level ${done ? 'weekly-done' : now ? 'weekly-now' : 'weekly-locked'}`,
+                role: 'button', tabindex: '0', title: 'Tap for details', 'aria-label': `Level ${i + 1} details`,
+                on: { click: () => this.showWeeklyLevel(i), keydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.showWeeklyLevel(i); } } } },
                 h('div', { class: 'weekly-level-head' },
                     h('span', { class: 'weekly-level-no', text: done ? '✓' : now ? String(i + 1) : '🔒' }),
                     h('div', { class: 'weekly-level-main' },
                         h('strong', { text: `Level ${i + 1}: ${Weekly.goalLabel(lv)}` }),
                         rules.length ? h('ul', { class: 'weekly-rules' }, ...rules.map(t => h('li', { text: t }))) : null,
-                        h('span', { class: 'weekly-reward', text: `Reward: ${Weekly.rewardText(i)}` }))),
+                        h('span', { class: 'weekly-reward', text: `Reward: ${Weekly.rewardText(i)}` })),
+                    h('span', { class: 'weekly-info-btn', text: 'ⓘ', 'aria-hidden': 'true' })),
                 pr ? h('div', { class: 'raid-progress' }, progressBar(pr.have, pr.need), h('span', { class: 'progress-label', text: `${pr.have}/${pr.need}` })) : null));
         });
         if (w.current >= WEEKLY_LEVELS) host.appendChild(this.notice('🏆 Every level done this week! A new pass starts on Monday.', 'good'));
@@ -771,6 +774,61 @@ const Hub = {
                 return h('li', { class: why.length ? 'bad' : 'good', text: `${why.length ? '❌' : '✅'} ${d.name}${why.length ? ` — ${why[0]}` : ''}` });
             })) : h('p', { class: 'page-sub', text: 'No saved decks yet. Build one on the Play tab, or try an auto team.' }));
         }
+    },
+
+    /** The information box for one Weekly Pass level: what counts, what's banned, which decks fit. */
+    showWeeklyLevel(i) {
+        const w = Weekly.current();
+        const lv = w.levels[i];
+        if (!lv) return;
+        const body = document.getElementById('weekly-sheet-body');
+        body.innerHTML = '';
+        const done = i < w.current, now = i === w.current;
+        body.appendChild(h('h3', { class: 'weekly-sheet-title', text: `Level ${i + 1}: ${Weekly.goalLabel(lv)}` }));
+        body.appendChild(h('p', { class: 'weekly-sheet-status', text: done ? '✅ Done this week.'
+            : now ? `▶️ Your current level: ${Weekly.progressOf(w).have}/${lv.count}.` : `🔒 Opens when level ${i} is done. Nothing counts for it until then.` }));
+        if (now) body.appendChild(progressBar(Weekly.progressOf(w).have, lv.count));
+        body.appendChild(h('h4', { text: '🎯 The task' }));
+        body.appendChild(h('p', { text: Weekly.goalHelp(lv) }));
+        if (WEEKLY_GOALS[lv.goal].battle) {
+            body.appendChild(h('p', { class: 'page-sub', text: 'Every game counts (AI, raids, daily challenges, online games and auto teams) as long as your deck follows the rules below. A game started before this level opened doesn\'t count.' }));
+        }
+        if (lv.twists.length) {
+            body.appendChild(h('h4', { text: '📜 Rules' }));
+            for (const t of lv.twists) {
+                const help = Weekly.twistHelp(t);
+                if (!help) continue;
+                const box = h('div', { class: 'weekly-rule' },
+                    h('strong', { text: help.label }),
+                    h('span', { class: 'weekly-rule-kind', text: help.kind }),
+                    h('p', { class: 'page-sub', text: help.note }));
+                if (help.banned.length) {
+                    const names = help.banned.map(c => `${c.name} (${(setById(c.set) || { name: c.set }).name})`);
+                    const list = h('ul', { class: 'weekly-banned' }, ...names.map(n => h('li', { text: n })));
+                    box.appendChild(h('details', { class: 'weekly-banned-fold', open: help.banned.length <= 12 },
+                        h('summary', { text: `🚫 ${help.banned.length} of your cards ${help.banned.length === 1 ? 'is' : 'are'} not allowed` }), list));
+                } else if (help.kind === 'Cards not allowed') {
+                    box.appendChild(h('p', { class: 'page-sub', text: '✅ None of the cards you own are affected.' }));
+                }
+                body.appendChild(box);
+            }
+        }
+        // Each saved deck, with every reason it doesn't fit.
+        if (Weekly.deckRules(lv).length) {
+            body.appendChild(h('h4', { text: '🃏 Your decks' }));
+            const decks = Profile.decks();
+            if (!decks.length) body.appendChild(h('p', { class: 'page-sub', text: 'No saved decks yet. The 🎲 Auto team buttons build one that follows these rules.' }));
+            for (const d of decks) {
+                const why = Weekly.deckProblems(d.cards, lv);
+                body.appendChild(h('div', { class: 'weekly-deck ' + (why.length ? 'bad' : 'good') },
+                    h('strong', { text: `${why.length ? '❌' : '✅'} ${d.name}` }),
+                    why.length ? h('ul', {}, ...why.map(x => h('li', { text: x }))) : h('span', { class: 'page-sub', text: ' follows every deck rule' })));
+            }
+        }
+        body.appendChild(h('h4', { text: '🎁 Reward' }));
+        body.appendChild(h('p', { text: Weekly.rewardText(i) + (WEEKLY_REWARDS[i].card ? ' (non-promo for Rare and Epic; the promo can be any promo of your unlocked sets)' : '') +
+            '. Rewards wait on the Weekly Pass page and need room under the credit cap to claim.' }));
+        Screens.openModal('weekly-modal');
     },
 
     renderBonus() {

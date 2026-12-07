@@ -12,6 +12,30 @@
 // Note: card type is "Mechanic" (matching the CSV), not "Mechanical".
 // ============================================================================
 
+/**
+ * Cards of a kind ('creature', 'item', 'accessory') whose achievements have
+ * reached `tier` (or a higher one), claimed or not.
+ */
+function achTierCount(kind, tier) {
+    if (typeof CardAchievements === 'undefined' || !Profile.s) return 0;
+    // Counted once for all the missions on a page (they ask within the same moment).
+    const c = achTierCount._cache;
+    if (!c || c.s !== Profile.s || Date.now() - c.at > 1000) {
+        const counts = {};
+        const ids = new Set(Object.keys(Profile.s.cardAch || {}).concat(Object.keys(Profile.s.cards || {})));
+        for (const id of ids) {
+            const card = getCardData(id);
+            if (!card) continue;
+            const k = isCreature(card) ? 'creature' : isAccessory(card) ? 'accessory' : isItem(card) ? 'item' : null;
+            const st = k && CardAchievements.state(id);
+            if (!st || !st.tier) continue;
+            for (const t of ['bronze', 'silver', 'gold'].slice(0, { bronze: 1, silver: 2, gold: 3 }[st.tier])) counts[`${k}|${t}`] = (counts[`${k}|${t}`] || 0) + 1;
+        }
+        achTierCount._cache = { s: Profile.s, at: Date.now(), counts };
+    }
+    return achTierCount._cache.counts[`${kind}|${tier}`] || 0;
+}
+
 const Missions = (() => {
     const r = (credits, gems) => ({ credits, gems });
 
@@ -224,7 +248,20 @@ const Missions = (() => {
         { id: 'shiny_50', cat: 'collection', description: 'Buy 50 shiny cards',        type: 'shiny_bought', target: 50, reward: r(5, 5) }
     ];
 
-    const ALL = BASE.concat(SET_MISSIONS, GAME_MISSIONS, PVP_MISSIONS, RAID_MISSIONS, SHINY_MISSIONS);
+    // ---- Card achievements: cards brought to a tier (reached, claimed or not).
+    // Items and accessories have 7 tasks, so Silver is their top tier.
+    const ACH_MISSIONS = [];
+    for (const [kind, tier, steps, word] of [
+        ['creature', 'gold', [[10, r(2, 0)], [25, r(2, 1)], [50, r(3, 1)], [100, r(5, 2)]], 'creature cards'],
+        ['item', 'silver', [[3, r(1, 0)], [5, r(2, 0)], [10, r(3, 1)], [20, r(5, 1)]], 'item cards'],
+        ['accessory', 'silver', [[3, r(1, 0)], [5, r(2, 0)], [10, r(3, 1)], [20, r(5, 1)]], 'accessory cards']]) {
+        for (const [n, reward] of steps) {
+            ACH_MISSIONS.push({ id: `ach_${kind}_${tier}_${n}`, cat: 'achievements', type: 'ach_tier', kind, tier, target: n, reward,
+                description: `Get ${n} ${word} to ${tier === 'gold' ? '🥇 Gold' : '🥈 Silver'} in Achievements` });
+        }
+    }
+
+    const ALL = BASE.concat(SET_MISSIONS, GAME_MISSIONS, PVP_MISSIONS, RAID_MISSIONS, SHINY_MISSIONS, ACH_MISSIONS);
 
     const CATEGORIES = [
         { id: 'all', name: 'All' },
@@ -233,6 +270,7 @@ const Missions = (() => {
         { id: 'games', name: 'Games vs AI' },
         { id: 'pvp', name: 'Online PvP' },
         { id: 'raids', name: 'Raids' },
+        { id: 'achievements', name: 'Achievements' },
         { id: 'minigames', name: 'Mini-games' },
         { id: 'daily', name: 'Login' }
     ];
@@ -321,6 +359,7 @@ const Missions = (() => {
                 return flag(!!best && best <= m.seconds);
             }
             case 'arcade_score':     return numeric((Profile.s.arcadeBest || {})[m.game] || 0, m.target);
+            case 'ach_tier':         return numeric(achTierCount(m.kind, m.tier), m.target);
             default:                 return flag(false);
         }
     }

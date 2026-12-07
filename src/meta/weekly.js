@@ -84,7 +84,24 @@ function weeklyTexts(card) {
 const WEEKLY_TAG_TESTS = {
     chance: t => /\b(flip|coin|coins|dice|die|roll)\b/i.test(t),
     heal: t => /\bheal/i.test(t),
-    draw: t => /\bdraw\b|into your hand|to your hand|in your hand\b/i.test(t),
+    // Makes you draw extra cards (not a move that takes a card from the deck or discard pile).
+    // Sentences where your opponent is the one drawing (Disruptor) don't count.
+    // ("Each time you draw a card, ..." reacts to drawing, it doesn't draw: Verdant Laurel.)
+    draw: t => t.split(/(?<=\.)\s+/).some(s => /\bdraws?\b/i.test(s) && !/opponent/i.test(s) && !/each time you draw/i.test(s)),
+    // Anything to do with your discard pile: cards from it, counts of it, or discarding cards into it.
+    // Gives extra energy beyond the turn's one: attaches, gains or adds energy.
+    // Not moving energy around, not reacting to an attachment, not limits.
+    energy: t => t.split(/(?<=\.)\s+/).some(s =>
+        /remove an energy attached to your opponent.*attach it to/i.test(s) ||   // takes one (Thornaria)
+        (/\b(attach|attaches|gains?|adds?)\b[^.]*\benergy\b|attach \d+ more/i.test(s) &&
+            !/\bmove|can't|cannot|next energy|every time you attach|each time energy is attached|for (each|any)[^.]*energy attached|discard (\d+ |all |any |a |a random )?(random )?energy/i.test(s))),
+    // Your own discard pile only: not the opponent's, and not discarding energy
+    // or an accessory discarding itself.
+    discard: t => t.split(/(?<=\.)\s+/).some(s =>
+        /your discard pile|both discard piles/i.test(s) || (/discard pile/i.test(s) && !/opponent/i.test(s)) ||
+        // Discarding cards (from the hand, the bench, the top of the deck) into it.
+        (/\bdiscard(s|ed)?\b/i.test(s) && !/energy|opponent/i.test(s) && !/discard this card|then discard it/i.test(s) &&
+            /hand|bench|cards?\b|Victory Peer|the rest|creature/i.test(s))),
     status: t => /\b(Hallucination|Flux|Lock|Hex|Rust)\b/.test(t),
     recoil: t => /this creature (takes|is left|loses|deals \d+ damage to itself)|damage to itself|to each of your benched|damages all your benched|your benched creatures by|self-damage/i.test(t)
 };
@@ -208,8 +225,14 @@ const WEEKLY_TWISTS = {
         make: () => ({}), label: () => 'No creatures with moves or abilities that cause status conditions',
         allows: (r, c) => !isCreature(c) || !WeeklyTags.has(c, 'status') },
     noDraw: { kind: 'card', family: 'draw', group: 'draw',
-        make: () => ({}), label: () => 'No cards that draw cards or put cards in your hand',
+        make: () => ({}), label: () => 'No creatures, items or accessories that make you draw extra cards',
         allows: (r, c) => !WeeklyTags.has(c, 'draw') },
+    noExtraEnergy: { kind: 'card', family: 'energyExtra', group: 'energyExtra',
+        make: () => ({}), label: () => 'No creatures, items or accessories that give extra energy (beyond your 1 a turn)',
+        allows: (r, c) => !WeeklyTags.has(c, 'energy') },
+    noDiscard: { kind: 'card', family: 'discard', group: 'discard',
+        make: () => ({}), label: () => 'No creatures, items or accessories that relate to your discard pile',
+        allows: (r, c) => !WeeklyTags.has(c, 'discard') },
     noAbilities: { kind: 'card', family: 'ability', group: 'ability',
         make: () => ({}), label: () => 'No creatures with an ability', allows: (r, c) => !isCreature(c) || !c.abilityName },
     minAbilities: { kind: 'deck', family: 'ability', group: 'ability', weight: r => 0.15 + r.count * 0.06,
@@ -499,6 +522,42 @@ const Weekly = {
         if (r.card === 'promo') parts.push('a random Promo card');
         if (r.card === 'epic') parts.push('a random 💎 Epic card');
         return parts.join(' + ');
+    },
+
+    /** A longer explanation of a level's goal, for the level's information box. */
+    goalHelp(lv) {
+        const n = lv.count;
+        switch (lv.goal) {
+            case 'win': return `Win ${n} games. Losses and draws don't undo wins already counted.`;
+            case 'streak': return `Win ${n} games in a row. A loss breaks the streak (back to 0), a draw keeps it where it was, and a game with a deck that doesn't follow the rules below is ignored.`;
+            case 'play': return `Play ${n} games, won or not. Leaving a game counts as a loss, which still counts as a game played.`;
+            case 'decks': return `Win against ${n} different opponent decks: each AI deck, raid boss deck, daily challenge deck or online opponent counts once.`;
+            case 'vsType': return `Win ${n} games against decks whose main creature type is ${lv.type}. The type is shown when the opponent is revealed.`;
+            case 'raid': return `Win ${n} games against raid bosses (the Raid Bosses page). Any boss counts.`;
+            case 'dailyWins': return `Win ${n} games of the Daily Challenges, any mode. The challenge itself doesn't need to be completed.`;
+            case 'draw': return `Draw ${n} cards with credits on the Draw a Card page.`;
+            case 'dailies': return `Complete ${n} daily challenges (all the wins a mode asks for). There are 4 modes each day.`;
+            case 'minigames': return `Finish ${n} mini-games: Spin the Wheel, Guess the Number, Memory and the arcade games all count, once each per day.`;
+            default: return '';
+        }
+    },
+
+    /** What a twist means, and the player's own cards it rules out, for the information box. */
+    twistHelp(t) {
+        const def = WEEKLY_TWISTS[t.id];
+        if (!def) return null;
+        const kind = def.kind === 'win' ? 'How you must win' : def.kind === 'deck' ? 'Your whole deck' : 'Cards not allowed';
+        let banned = [];
+        if (def.allows && Profile.s) {
+            const sets = Profile.unlockedSets().map(s => s.id).concat('MY');
+            banned = cardDatabase.filter(c => sets.includes(c.set) && Profile.ownedAny(c.id) > 0 && !def.allows(t, c))
+                .sort((a, b) => setOrder(a.set) - setOrder(b.set) || a.name.localeCompare(b.name));
+        }
+        const note = def.kind === 'win'
+            ? 'A won game only counts if it was won this way. In a streak, a win that misses it breaks the streak.'
+            : def.kind === 'deck' ? 'Checked on the whole 20-card deck when the game starts.'
+            : 'None of these cards can be in your deck. The ones you own are listed below.';
+        return { label: def.label(t), kind, note, banned };
     },
 
     /** How far the current level is, as { have, need, text }. */

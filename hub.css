@@ -1061,6 +1061,18 @@
 .weekly-done { opacity: 0.7; }
 .weekly-done .weekly-level-no { background: var(--good); color: #10241a; }
 .weekly-locked { opacity: 0.6; }
+.weekly-level { cursor: pointer; }
+.weekly-level:hover, .weekly-level:focus-visible { border-color: rgba(255, 215, 0, 0.5); outline: none; }
+.weekly-info-btn { flex: 0 0 auto; font-size: 18px; color: var(--text-dim); align-self: flex-start; }
+.weekly-sheet-title { margin: 0 28px 4px 0; }
+.weekly-sheet-status { margin: 0 0 8px; font-weight: 700; }
+#weekly-sheet-body h4 { margin: 16px 0 6px; font-size: 14px; }
+.weekly-rule { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 4px; }
+.weekly-rule-kind { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-faint); }
+.weekly-banned-fold summary { cursor: pointer; font-size: 13px; font-weight: 700; }
+.weekly-banned { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--text-dim); columns: 2; column-gap: 18px; }
+.weekly-deck { margin-bottom: 6px; font-size: 13px; }
+.weekly-deck ul { margin: 2px 0 0; padding-left: 18px; color: var(--text-dim); }
 .weekly-decks-title { margin: 16px 0 6px; font-size: 15px; }
 .weekly-decks { margin: 0; padding-left: 0; list-style: none; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
 .weekly-decks li.bad { color: var(--text-dim); }
